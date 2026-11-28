@@ -1,0 +1,128 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+M2 phase=build_start
+M2 phase=build_done ms=28186
+M2 phase=assign_done alive=10000 animals=300
+M2 phase=started tick=28800 animals=300
+M2 phase=warmup_done tick=28860
+M2 spike real_s=0.914181 step_ms=108.681 raw_ms=83.995 events=410 kinds={ &"animal_wander": 29, &"being": 379, &"animal_arrive": 2 }
+M2 spike real_s=1.024708 step_ms=100.911 raw_ms=110.527 events=661 kinds={ &"being": 621, &"animal_wander": 40 }
+M2 spike real_s=1.127288 step_ms=119.049 raw_ms=102.58 events=766 kinds={ &"being": 718, &"animal_wander": 48 }
+M2 spike real_s=1.247501 step_ms=121.467 raw_ms=120.213 events=761 kinds={ &"being": 718, &"animal_wander": 43 }
+M2 spike real_s=1.369653 step_ms=116.785 raw_ms=122.152 events=833 kinds={ &"being": 788, &"animal_wander": 44, &"animal_arrive": 1 }
+M2 spike real_s=1.487418 step_ms=130.545 raw_ms=117.765 events=872 kinds={ &"being": 827, &"animal_wander": 43, &"animal_arrive": 2 }
+M2 spike real_s=1.618548 step_ms=134.721 raw_ms=131.13 events=888 kinds={ &"being": 857, &"animal_wander": 31 }
+M2 spike real_s=1.754382 step_ms=134.865 raw_ms=135.834 events=948 kinds={ &"being": 907, &"animal_wander": 40, &"animal_arrive": 1 }
+M2 spike real_s=1.890179 step_ms=142.028 raw_ms=135.797 events=961 kinds={ &"being": 918, &"animal_wander": 40, &"animal_arrive": 3 }
+M2 spike real_s=2.033312 step_ms=137.593 raw_ms=143.133 events=1006 kinds={ &"being": 956, &"animal_wander": 50 }
+M2 spike real_s=2.171905 step_ms=115.969 raw_ms=138.593 events=882 kinds={ &"being": 839, &"animal_wander": 40, &"animal_arrive": 3 }
+M2 phase=heartbeat real_s=6.205476 tick=29306
+M2 phase=heartbeat real_s=9.229848 tick=29524
+M2 phase=heartbeat real_s=11.792086 tick=29709
+M2 phase=heartbeat real_s=14.374857 tick=29894
+M2 phase=heartbeat real_s=16.621043 tick=30056
+M2 phase=heartbeat real_s=19.018738 tick=30229
+M2 phase=heartbeat real_s=21.465438 tick=30405
+M2 phase=heartbeat real_s=23.63758 tick=30561
+M2 phase=heartbeat real_s=25.813966 tick=30718
+M2 phase=heartbeat real_s=27.897752 tick=30868
+M2 window real_s=30.00293 sim_ticks=2160 expected=2160 progress_pct=100.0 clamped_us=0 events_window=173718 step_max_us=142028 due=0
+M2 sources_window real_s=30.00293 sim_tick=31020 planned={ &"default": 147409, &"path": 317 } processed={ &"path": 1463, &"default": 146263 } usec={ &"path": 318769, &"default": 5132949 }
+M2 profile_window real_s=30.00293 delta={ "default_calls": 169, "default_fastpath": 146094, "default_target_changed": 169, "default_path_assigned": 169, "default_new_events": 146263, "default_sync_usec": 415890, "default_settle_usec": 1605623, "default_desired_usec": 43574, "default_at_target_usec": 300, "default_assign_usec": 16457, "default_schedule_usec": 1624835, "arrival_calls": 1463, "arrival_activity_changed": 1, "arrival_target_changed": 148, "arrival_path_assigned": 1, "arrival_random_target": 147, "arrival_at_target": 1315, "arrival_performed": 1315, "arrival_noop": 1315, "arrival_new_events": 1463, "arrival_handler_usec": 196954, "arrival_sync_usec": 5824, "arrival_settle_usec": 1844, "arrival_desired_usec": 41249, "arrival_at_target_usec": 1691, "arrival_assign_usec": 86, "arrival_perform_usec": 5143, "arrival_schedule_usec": 22769, "market_checks": 34856, "market_arrival_checks": 2065, "travel_calls": 1632, "travel_usec": 2649, "travel_arrival_calls": 1463, "travel_arrival_usec": 2340, "carrier_calls": 343, "carrier_usec": 49940, "carrier_arrival_calls": 174, "carrier_arrival_usec": 7999, "builder_calls": 143, "builder_usec": 17575, "builder_arrival_calls": 143, "builder_arrival_usec": 17575, "transport_calls": 86, "transport_usec": 48498, "transport_arrival_calls": 5, "transport_arrival_usec": 7337, "source_good_calls": 94, "source_good_checks": 44080, "source_good_usec": 27329, "source_good_arrival_usec": 6275, "construction_calls": 143, "construction_usec": 16928, "construction_arrival_usec": 16928 }
+M2 phase=heartbeat real_s=30.181444 tick=31033
+M2 phase=heartbeat real_s=32.373726 tick=31190
+M2 phase=heartbeat real_s=35.260178 tick=31398
+M2 phase=heartbeat real_s=37.987236 tick=31595
+M2 phase=heartbeat real_s=40.511347 tick=31776
+M2 phase=heartbeat real_s=42.529474 tick=31922
+M2 phase=heartbeat real_s=45.193183 tick=32113
+M2 phase=heartbeat real_s=47.793002 tick=32301
+M2 phase=heartbeat real_s=51.110579 tick=32539
+M2 phase=heartbeat real_s=54.162687 tick=32759
+M2 phase=heartbeat real_s=56.485389 tick=32926
+M2 phase=heartbeat real_s=59.884049 tick=33171
+M2 window real_s=60.006249 sim_ticks=4320 expected=4320 progress_pct=100.0 clamped_us=0 events_window=157103 step_max_us=80957 due=0
+M2 sources_window real_s=60.006249 sim_tick=33180 planned={ &"default": 150150, &"path": 331 } processed={ &"path": 330, &"default": 150151 } usec={ &"path": 226363, &"default": 4389883 }
+M2 profile_window real_s=60.006249 delta={ "default_calls": 167, "default_fastpath": 149984, "default_activity_changed": 2, "default_target_changed": 167, "default_path_assigned": 165, "default_random_target": 2, "default_new_events": 150151, "default_sync_usec": 435046, "default_settle_usec": 696526, "default_desired_usec": 53632, "default_at_target_usec": 315, "default_assign_usec": 14640, "default_schedule_usec": 1707752, "arrival_calls": 330, "arrival_target_changed": 164, "arrival_random_target": 164, "arrival_at_target": 166, "arrival_performed": 166, "arrival_noop": 166, "arrival_new_events": 330, "arrival_handler_usec": 6625, "arrival_sync_usec": 1300, "arrival_settle_usec": 481, "arrival_desired_usec": 176684, "arrival_at_target_usec": 263, "arrival_perform_usec": 3571, "arrival_schedule_usec": 5112, "market_checks": 68857, "market_arrival_checks": 33945, "travel_calls": 497, "travel_usec": 964, "travel_arrival_calls": 330, "travel_arrival_usec": 634, "carrier_calls": 426, "carrier_usec": 215183, "carrier_arrival_calls": 259, "carrier_arrival_usec": 163319, "builder_calls": 71, "builder_usec": 9551, "builder_arrival_calls": 71, "builder_arrival_usec": 9551, "transport_calls": 179, "transport_usec": 213212, "transport_arrival_calls": 93, "transport_arrival_usec": 162192, "source_good_calls": 274, "source_good_checks": 203739, "source_good_usec": 175802, "source_good_arrival_usec": 147599, "construction_calls": 71, "construction_usec": 9218, "construction_arrival_usec": 9218 }
+M2 phase=heartbeat real_s=62.635807 tick=33369
+M2 phase=heartbeat real_s=65.389852 tick=33568
+M2 phase=heartbeat real_s=68.025212 tick=33757
+M2 phase=heartbeat real_s=70.494215 tick=33935
+M2 phase=heartbeat real_s=72.848777 tick=34105
+M2 phase=heartbeat real_s=75.75952 tick=34314
+M2 phase=heartbeat real_s=78.110213 tick=34483
+M2 phase=heartbeat real_s=80.718006 tick=34671
+M2 phase=heartbeat real_s=83.071232 tick=34841
+M2 phase=heartbeat real_s=85.237358 tick=34997
+M2 phase=heartbeat real_s=88.296181 tick=35217
+M2 window real_s=90.00153 sim_ticks=6480 expected=6480 progress_pct=100.0 clamped_us=0 events_window=157408 step_max_us=25007 due=0
+M2 sources_window real_s=90.00153 sim_tick=35340 planned={ &"default": 150177, &"path": 644 } processed={ &"path": 643, &"default": 150178 } usec={ &"path": 651389, &"default": 4257955 }
+M2 profile_window real_s=90.00153 delta={ "default_calls": 148, "default_fastpath": 150030, "default_target_changed": 145, "default_path_assigned": 148, "default_new_events": 150178, "default_sync_usec": 428325, "default_settle_usec": 654909, "default_desired_usec": 38848, "default_at_target_usec": 277, "default_assign_usec": 14246, "default_schedule_usec": 1669260, "arrival_calls": 643, "arrival_target_changed": 500, "arrival_random_target": 500, "arrival_at_target": 143, "arrival_performed": 143, "arrival_noop": 143, "arrival_new_events": 643, "arrival_handler_usec": 10286, "arrival_sync_usec": 2423, "arrival_settle_usec": 674, "arrival_desired_usec": 553359, "arrival_at_target_usec": 219, "arrival_perform_usec": 3611, "arrival_schedule_usec": 10458, "market_checks": 145567, "market_arrival_checks": 116800, "travel_calls": 791, "travel_usec": 1462, "travel_arrival_calls": 643, "travel_arrival_usec": 1184, "carrier_calls": 611, "carrier_usec": 561585, "carrier_arrival_calls": 463, "carrier_arrival_usec": 524181, "builder_calls": 180, "builder_usec": 21903, "builder_arrival_calls": 180, "builder_arrival_usec": 21903, "transport_calls": 390, "transport_usec": 558672, "transport_arrival_calls": 320, "transport_arrival_usec": 521921, "source_good_calls": 712, "source_good_checks": 600761, "source_good_usec": 493038, "source_good_arrival_usec": 473327, "construction_calls": 180, "construction_usec": 21055, "construction_arrival_usec": 21055 }
+M2 phase=heartbeat real_s=91.690716 tick=35461
+M2 phase=heartbeat real_s=95.363069 tick=35726
+M2 phase=heartbeat real_s=98.2758 tick=35935
+M2 phase=heartbeat real_s=101.085641 tick=36138
+M2 phase=heartbeat real_s=103.874201 tick=36338
+M2 phase=heartbeat real_s=107.479129 tick=36598
+M2 phase=heartbeat real_s=111.071259 tick=36857
+M2 phase=heartbeat real_s=113.528324 tick=37034
+M2 phase=heartbeat real_s=116.692489 tick=37261
+M2 phase=heartbeat real_s=119.151784 tick=37438
+M2 window real_s=120.000398 sim_ticks=8640 expected=8640 progress_pct=100.0 clamped_us=0 events_window=157223 step_max_us=66875 due=0
+M2 sources_window real_s=120.000398 sim_tick=37500 planned={ &"default": 150065, &"path": 584 } processed={ &"path": 582, &"default": 150067 } usec={ &"path": 591965, &"default": 4341056 }
+M2 profile_window real_s=120.000398 delta={ "default_calls": 153, "default_fastpath": 149914, "default_activity_changed": 1, "default_target_changed": 128, "default_path_assigned": 151, "default_random_target": 1, "default_at_target": 1, "default_performed": 1, "default_noop": 1, "default_new_events": 150067, "default_sync_usec": 433380, "default_settle_usec": 698944, "default_desired_usec": 48452, "default_at_target_usec": 265, "default_assign_usec": 10375, "default_perform_usec": 17, "default_schedule_usec": 1686646, "arrival_calls": 582, "arrival_target_changed": 457, "arrival_random_target": 457, "arrival_at_target": 125, "arrival_performed": 125, "arrival_noop": 125, "arrival_new_events": 582, "arrival_handler_usec": 10386, "arrival_sync_usec": 2262, "arrival_settle_usec": 641, "arrival_desired_usec": 489470, "arrival_at_target_usec": 195, "arrival_perform_usec": 2630, "arrival_schedule_usec": 9474, "market_checks": 130393, "market_arrival_checks": 103975, "travel_calls": 735, "travel_usec": 1383, "travel_arrival_calls": 582, "travel_arrival_usec": 1092, "carrier_calls": 557, "carrier_usec": 507223, "carrier_arrival_calls": 404, "carrier_arrival_usec": 460255, "builder_calls": 178, "builder_usec": 22828, "builder_arrival_calls": 178, "builder_arrival_usec": 22828, "transport_calls": 343, "transport_usec": 504731, "transport_arrival_calls": 279, "transport_arrival_usec": 458417, "source_good_calls": 646, "source_good_checks": 545385, "source_good_usec": 444236, "source_good_arrival_usec": 413463, "construction_calls": 178, "construction_usec": 21591, "construction_arrival_usec": 21591 }
+M2 phase=heartbeat real_s=122.329991 tick=37667
+M2 phase=heartbeat real_s=126.301054 tick=37953
+M2 phase=heartbeat real_s=128.791914 tick=38133
+M2 phase=heartbeat real_s=131.847224 tick=38353
+M2 phase=heartbeat real_s=134.167147 tick=38520
+M2 phase=heartbeat real_s=136.744206 tick=38705
+M2 phase=heartbeat real_s=139.625971 tick=38913
+M2 phase=heartbeat real_s=142.581762 tick=39125
+M2 phase=heartbeat real_s=145.387792 tick=39327
+M2 phase=heartbeat real_s=148.22882 tick=39532
+M2 window real_s=150.001394 sim_ticks=10800 expected=10800 progress_pct=100.0 clamped_us=0 events_window=157659 step_max_us=64675 due=0
+M2 sources_window real_s=150.001394 sim_tick=39660 planned={ &"default": 150325, &"path": 804 } processed={ &"path": 802, &"default": 150327 } usec={ &"path": 1029920, &"default": 4357285 }
+M2 profile_window real_s=150.001394 delta={ "default_calls": 133, "default_fastpath": 150194, "default_activity_changed": 4, "default_target_changed": 104, "default_path_assigned": 129, "default_random_target": 4, "default_new_events": 150327, "default_sync_usec": 436039, "default_settle_usec": 682644, "default_desired_usec": 48135, "default_at_target_usec": 246, "default_assign_usec": 8991, "default_schedule_usec": 1699770, "arrival_calls": 802, "arrival_target_changed": 700, "arrival_random_target": 700, "arrival_at_target": 102, "arrival_performed": 102, "arrival_noop": 102, "arrival_new_events": 802, "arrival_handler_usec": 13555, "arrival_sync_usec": 3096, "arrival_settle_usec": 785, "arrival_desired_usec": 886298, "arrival_at_target_usec": 165, "arrival_perform_usec": 2274, "arrival_schedule_usec": 14316, "market_checks": 227526, "market_arrival_checks": 205459, "travel_calls": 935, "travel_usec": 2642, "travel_arrival_calls": 802, "travel_arrival_usec": 2378, "carrier_calls": 753, "carrier_usec": 901396, "carrier_arrival_calls": 620, "carrier_arrival_usec": 854653, "builder_calls": 182, "builder_usec": 22092, "builder_arrival_calls": 182, "builder_arrival_usec": 22092, "transport_calls": 572, "transport_usec": 897929, "transport_arrival_calls": 518, "transport_arrival_usec": 851791, "source_good_calls": 1193, "source_good_checks": 1038312, "source_good_usec": 795284, "source_good_arrival_usec": 763338, "construction_calls": 182, "construction_usec": 21249, "construction_arrival_usec": 21249 }
+M2 phase=heartbeat real_s=151.272672 tick=39751
+M2 phase=heartbeat real_s=155.51424 tick=40057
+M2 phase=heartbeat real_s=159.29265 tick=40329
+M2 phase=heartbeat real_s=162.309723 tick=40546
+M2 phase=heartbeat real_s=164.791675 tick=40725
+M2 phase=heartbeat real_s=167.541202 tick=40922
+M2 phase=heartbeat real_s=170.443069 tick=41131
+M2 phase=heartbeat real_s=172.915019 tick=41309
+M2 phase=heartbeat real_s=175.831931 tick=41519
+M2 phase=heartbeat real_s=178.464288 tick=41709
+M2 window real_s=180.002372 sim_ticks=12960 expected=12960 progress_pct=100.0 clamped_us=0 events_window=158364 step_max_us=30977 due=0
+M2 sources_window real_s=180.002372 sim_tick=41820 planned={ &"default": 150363, &"path": 1458 } processed={ &"path": 1457, &"default": 150364 } usec={ &"path": 2280975, &"default": 4266397 }
+M2 profile_window real_s=180.002372 delta={ "default_calls": 63, "default_fastpath": 150301, "default_activity_changed": 1, "default_target_changed": 34, "default_path_assigned": 62, "default_random_target": 1, "default_new_events": 150364, "default_sync_usec": 429350, "default_settle_usec": 662169, "default_desired_usec": 16909, "default_at_target_usec": 107, "default_assign_usec": 3202, "default_schedule_usec": 1690951, "arrival_calls": 1457, "arrival_target_changed": 1424, "arrival_random_target": 1424, "arrival_at_target": 33, "arrival_performed": 33, "arrival_noop": 33, "arrival_new_events": 1457, "arrival_handler_usec": 23004, "arrival_sync_usec": 5870, "arrival_settle_usec": 1269, "arrival_desired_usec": 2018523, "arrival_at_target_usec": 53, "arrival_perform_usec": 676, "arrival_schedule_usec": 24701, "market_checks": 516774, "market_arrival_checks": 509347, "travel_calls": 1520, "travel_usec": 2663, "travel_arrival_calls": 1457, "travel_arrival_usec": 2547, "carrier_calls": 1365, "carrier_usec": 2000333, "carrier_arrival_calls": 1302, "carrier_arrival_usec": 1984021, "builder_calls": 155, "builder_usec": 19182, "builder_arrival_calls": 155, "builder_arrival_usec": 19182, "transport_calls": 1286, "transport_usec": 1993945, "transport_arrival_calls": 1269, "transport_arrival_usec": 1977888, "source_good_calls": 3201, "source_good_checks": 2841734, "source_good_usec": 1768437, "source_good_arrival_usec": 1756461, "construction_calls": 155, "construction_usec": 18429, "construction_arrival_usec": 18429 }
+M2 phase=heartbeat real_s=182.204232 tick=41978
+M2 phase=heartbeat real_s=184.5242 tick=42145
+M2 phase=heartbeat real_s=187.390179 tick=42352
+M2 phase=heartbeat real_s=189.89665 tick=42532
+M2 phase=heartbeat real_s=193.650991 tick=42802
+M2 phase=heartbeat real_s=196.373522 tick=42998
+M2 phase=heartbeat real_s=200.063549 tick=43264
+M2 phase=heartbeat real_s=202.97303 tick=43474
+M2 phase=heartbeat real_s=206.665011 tick=43739
+M2 spike real_s=209.171519 step_ms=628.885 raw_ms=6.065 events=2107 kinds={ &"being": 2105, &"animal_wander": 2 }
+M2 spike real_s=209.801432 step_ms=1344.888 raw_ms=629.913 events=6270 kinds={ &"being": 6208, &"animal_wander": 60, &"animal_arrive": 2 }
+M2 spike real_s=211.147857 step_ms=1304.728 raw_ms=1346.425 events=6085 kinds={ &"being": 6031, &"animal_wander": 51, &"animal_arrive": 3 }
+M2 window real_s=211.147857 sim_ticks=15096 expected=15202 progress_pct=99.3027233258782 clamped_us=1476337 events_window=168153 step_max_us=1344888 due=0
+M2 sources_window real_s=211.147857 sim_tick=43956 planned={ &"default": 144972, &"path": 12726, &"hunger": 3963 } processed={ &"path": 9107, &"default": 148591, &"hunger": 3963 } usec={ &"path": 3775931, &"default": 4859705, &"hunger": 1040907 }
+M2 profile_window real_s=211.147857 delta={ "default_calls": 3125, "default_fastpath": 145466, "default_activity_changed": 3091, "default_target_changed": 3029, "default_path_assigned": 3055, "default_random_target": 2, "default_at_target": 68, "default_performed": 68, "default_new_events": 148591, "default_sync_usec": 417608, "default_settle_usec": 644861, "default_desired_usec": 136247, "default_at_target_usec": 3062, "default_assign_usec": 595855, "default_perform_usec": 5833, "default_schedule_usec": 1629194, "arrival_calls": 9107, "arrival_activity_changed": 3876, "arrival_target_changed": 5747, "arrival_path_assigned": 3912, "arrival_random_target": 1835, "arrival_at_target": 3360, "arrival_performed": 3360, "arrival_noop": 3354, "arrival_new_events": 9107, "arrival_handler_usec": 116932, "arrival_sync_usec": 31577, "arrival_settle_usec": 6690, "arrival_desired_usec": 2907562, "arrival_at_target_usec": 6723, "arrival_assign_usec": 249292, "arrival_perform_usec": 42669, "arrival_schedule_usec": 112925, "food_scan_calls": 828, "food_scan_candidates": 48056, "food_scan_hits": 828, "food_scan_usec": 62690, "food_arrival_calls": 667, "food_arrival_candidates": 38716, "food_arrival_hits": 667, "food_arrival_usec": 50160, "market_calls": 4199, "market_checks": 2444309, "market_usec": 389121, "market_arrival_calls": 3110, "market_arrival_checks": 1991571, "market_arrival_usec": 290366, "can_buy_calls": 3820, "can_buy_usec": 6286, "can_buy_arrival_calls": 2789, "can_buy_arrival_usec": 4536, "home_food_calls": 14318, "home_food_usec": 28737, "home_food_arrival_calls": 7266, "home_food_arrival_usec": 14441, "travel_calls": 1877, "travel_usec": 3198, "travel_arrival_calls": 1841, "travel_arrival_usec": 3136, "carrier_calls": 1709, "carrier_usec": 2506874, "carrier_arrival_calls": 1673, "carrier_arrival_usec": 2500184, "builder_calls": 168, "builder_usec": 21358, "builder_arrival_calls": 168, "builder_arrival_usec": 21358, "transport_calls": 1672, "transport_usec": 2499314, "transport_arrival_calls": 1667, "transport_arrival_usec": 2492752, "source_good_calls": 4232, "source_good_checks": 3765105, "source_good_usec": 2209177, "source_good_arrival_usec": 2203740, "construction_calls": 168, "construction_usec": 20572, "construction_arrival_usec": 20572 }
+M2 spike real_s=212.459176 step_ms=1055.017 raw_ms=1311.319 events=4922 kinds={ &"being": 4863, &"animal_wander": 55, &"animal_arrive": 4 }
+M2 spike real_s=213.515058 step_ms=898.265 raw_ms=1055.882 events=3744 kinds={ &"being": 3691, &"animal_wander": 50, &"animal_arrive": 3 }
+M2 spike real_s=214.414586 step_ms=654.96 raw_ms=899.528 events=3111 kinds={ &"being": 3058, &"animal_wander": 51, &"animal_arrive": 2 }
+M2 spike real_s=215.070649 step_ms=561.983 raw_ms=656.063 events=2712 kinds={ &"being": 2656, &"animal_wander": 53, &"animal_arrive": 3 }
+M2 spike real_s=215.633801 step_ms=448.558 raw_ms=563.152 events=2454 kinds={ &"being": 2403, &"animal_wander": 48, &"animal_arrive": 3 }
+M2 spike real_s=216.083436 step_ms=377.388 raw_ms=449.635 events=2258 kinds={ &"being": 2201, &"animal_wander": 55, &"animal_arrive": 2 }
+M2 phase=heartbeat real_s=222.296259 tick=44461
+M2 phase=heartbeat real_s=228.890471 tick=44936
+M2 phase=heartbeat real_s=232.979582 tick=45230
+M2 phase=heartbeat real_s=236.094331 tick=45454
+M2 phase=heartbeat real_s=238.767171 tick=45647
+M2 run speed=3 real_s=240.00191 sim_ticks=16875 expected_ticks=17280 progress_pct=97.65625 backlog_ticks=405 events=1262903 max_events_advance=6270 iterations=46500 step_p50_us=3113 step_p95_us=11574 step_p99_us=15250 alive=10000 min_alive=10000 animals=300 min_animals=114 employed=10000 homeless=0 activity_work=9979 produced=6409 clamped_real_usec=5611734 last_step_end_usec=278201659 due_events=0 paused_seconds=0.0 event_usec_by_kind={  } system_usec={  } reason_usec={ &"arrival": 14385173, &"reevaluate": 39363571 } settle_profile={ "settle": 6164534, "wages": 864415, "hunt": 436817, "slaughter": 294947, "resource_scan": 335279, "resource_scans": 678 } being_breakdown={ "desired": 10778733, "schedule": 13611617, "reevaluate": 18104033, "assign": 5691260, "sync": 3500756 } max_step_usec=1344888 max_step_at_s=209.801432 max_step_events=6270 fastpath_calls=1140985 max_step_kinds={ &"being": 6208, &"animal_wander": 60, &"animal_arrive": 2 } spike_count=35 path_calls=337645 path_usec=9768147 on_advance_usec=0 on_advance_by_system={  }
+M2 sources_total planned={ &"default": 1162262, &"path": 44960, &"hunger": 3963 } processed={ &"path": 46100, &"default": 1161122, &"hunger": 3963 } usec={ &"path": 14385173, &"default": 38322664, &"hunger": 1040907 }
+M2 profile_total={ "default_calls": 20137, "default_fastpath": 1140985, "default_activity_changed": 18537, "default_target_changed": 19589, "default_path_assigned": 19820, "default_random_target": 18, "default_at_target": 299, "default_performed": 299, "default_noop": 154, "default_new_events": 1161122, "default_sync_usec": 3326251, "default_settle_usec": 6111011, "default_desired_usec": 875754, "default_at_target_usec": 19789, "default_assign_usec": 3658238, "default_perform_usec": 19141, "default_schedule_usec": 12989784, "arrival_calls": 46100, "arrival_activity_changed": 14709, "arrival_target_changed": 21481, "arrival_path_assigned": 15130, "arrival_random_target": 6351, "arrival_at_target": 24619, "arrival_performed": 24619, "arrival_noop": 24601, "arrival_new_events": 46100, "arrival_handler_usec": 1128062, "arrival_sync_usec": 162418, "arrival_settle_usec": 37565, "arrival_desired_usec": 9878370, "arrival_at_target_usec": 36829, "arrival_assign_usec": 1124649, "arrival_perform_usec": 192979, "arrival_schedule_usec": 579011, "food_scan_calls": 6221, "food_scan_candidates": 376167, "food_scan_hits": 6221, "food_scan_usec": 546344, "food_arrival_calls": 4743, "food_arrival_candidates": 282389, "food_arrival_hits": 4743, "food_arrival_usec": 396795, "market_calls": 15207, "market_checks": 8575119, "market_usec": 1439174, "market_arrival_calls": 11820, "market_arrival_checks": 6997691, "market_arrival_usec": 1114981, "can_buy_calls": 13838, "can_buy_usec": 22752, "can_buy_arrival_calls": 10645, "can_buy_arrival_usec": 17467, "home_food_calls": 41052, "home_food_usec": 87415, "home_food_arrival_calls": 27858, "home_food_arrival_usec": 58163, "travel_calls": 29148, "travel_usec": 37289, "travel_arrival_calls": 18242, "travel_arrival_usec": 25568, "carrier_calls": 6835, "carrier_usec": 8206475, "carrier_arrival_calls": 5909, "carrier_arrival_usec": 7941095, "builder_calls": 1215, "builder_usec": 151028, "builder_arrival_calls": 1214, "builder_arrival_usec": 150914, "transport_calls": 5536, "transport_usec": 8175521, "transport_arrival_calls": 5138, "transport_arrival_usec": 7914304, "source_good_calls": 13063, "source_good_checks": 11445012, "source_good_usec": 7195593, "source_good_arrival_usec": 7033785, "construction_calls": 1215, "construction_usec": 144954, "construction_arrival_usec": 144845 } default_activity={ &"haul": 909, &"wander": 18, &"eat": 6038, &"buy": 1715, &"forage": 1478, &"work": 9979 } arrival_activity={ &"work": 11119, &"wander": 6351, &"haul": 772, &"eat": 17213, &"buy": 5902, &"forage": 4743 }

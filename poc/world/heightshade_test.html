@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WimmelWorld · Diagnose Höhe vs. Hillshade</title>
+<style>
+  :root { --bg:#0b0d10; --panel:#141820; --line:#26303c; --text:#dce6f2;
+    --muted:#8a99aa; --accent:#e9a14a; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text);
+    font:12px/1.45 Consolas, "Cascadia Mono", monospace; }
+  body { min-height:100vh; display:flex; flex-direction:column; align-items:center; }
+  header { width:100%; max-width:1560px; display:flex; justify-content:space-between;
+    align-items:flex-end; gap:18px; padding:12px 16px 8px; }
+  h1 { margin:0; font-size:15px; letter-spacing:.04em; }
+  h1 span { color:var(--accent); }
+  .sub { margin:3px 0 0; color:var(--muted); font-size:11px; }
+  #query { color:var(--muted); font-size:10px; text-align:right; }
+  main { width:100%; max-width:1560px; display:flex; justify-content:center;
+    align-items:flex-start; gap:16px; padding:0 16px; }
+  figure { margin:0; background:var(--panel); border:1px solid var(--line);
+    padding:8px; }
+  figcaption { display:flex; justify-content:space-between; align-items:baseline;
+    gap:12px; margin:0 0 6px; color:var(--muted); font-size:10px; }
+  figcaption b { color:var(--text); font-weight:normal; letter-spacing:.04em; }
+  figcaption span { color:var(--accent); }
+  canvas { display:block; width:min(44vw, 720px); height:auto; background:#000;
+    image-rendering:auto; }
+  #legend { width:100%; max-width:1560px; display:flex; align-items:center;
+    gap:10px; padding:8px 16px 0; color:var(--muted); font-size:10px; }
+  .gradient { width:260px; height:10px; border:1px solid var(--line);
+    background:linear-gradient(90deg,#1a408c,#2673b8,#40944f,#8c993f,#9e7643,#c7ad85,#f7f7f2); }
+  #note { width:100%; max-width:1560px; margin:6px 0 0; padding:0 16px;
+    color:var(--muted); font-size:10px; }
+  #status { width:100%; max-width:1560px; margin:6px 0 16px; padding:0 16px;
+    color:var(--muted); font-size:11px; white-space:pre-wrap; }
+  #status b { color:var(--text); font-weight:normal; }
+  #progress { position:fixed; inset:0; display:flex; align-items:center;
+    justify-content:center; background:rgba(11,13,16,.86); color:var(--text);
+    font-size:14px; letter-spacing:.04em; z-index:9; }
+  body[data-ready="1"] #progress, body[data-ready="error"] #progress { display:none; }
+  body[data-ready="error"] #status { color:#ff8f7a; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>WimmelWorld <span>Diagnose</span> · Höhenfeld vs. Hillshade</h1>
+    <p class="sub">Gleicher AOI-Ausschnitt, gleiche Farbrampe, links ohne Licht, rechts mit App-Normalen.</p>
+  </div>
+  <div id="query">–</div>
+</header>
+<main>
+  <figure>
+    <figcaption><b>Nur Höhe</b><span>Farbe ausschließlich aus height</span></figcaption>
+    <canvas id="heightCanvas" width="1024" height="1024"></canvas>
+  </figure>
+  <figure>
+    <figcaption><b>Hillshade</b><span>gleiche Rampe · App-Normalen · Licht 35°/315°</span></figcaption>
+    <canvas id="shadeCanvas" width="1024" height="1024"></canvas>
+  </figure>
+</main>
+<div id="legend"><span>Höhenrampe</span><i class="gradient"></i><span>tief → hoch</span></div>
+<p id="note">Hillshade-Formel wie App: smoothField (SMOOTH9 1,8,28,56,70,56,28,8,1), Relief 5, Licht 35°/315°, n=(-dzdx,-dzdn,1), shade=clamp(0.42+0.78·max(dot,0),0.18,1.18), Dither ±1. Keine Wasser-/Fluss-Overlays; beide Ansichten stammen nur aus height plus Shading.</p>
+<p id="status">Start …</p>
+<div id="progress">AOI wird gebaut …</div>
+<script src="continent.js"></script>
+<script src="nodes.js"></script>
+<script src="terrain.js"></script>
+<script src="climate.js"></script>
+<script src="aoi.js"></script>
+<script src="heightshade_test.js"></script>
+</body>
+</html>

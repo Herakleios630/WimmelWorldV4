@@ -1,0 +1,96 @@
+{
+  "anchors": {
+    "back_eave_y_px": 44,
+    "door_center_px": [
+      72,
+      171.5
+    ],
+    "door_tile": [
+      1,
+      5
+    ],
+    "eave_y_px": 140,
+    "footprint_anchor_px": [
+      48,
+      176
+    ],
+    "footprint_top_y_px": 80,
+    "ridge_y_px": 51.5,
+    "sort_y_px": 176
+  },
+  "expected": {
+    "far_slope_px": 7.5,
+    "footprint_px": [
+      48,
+      80,
+      96,
+      96
+    ],
+    "occlusion_px": 36,
+    "occlusion_tiles": 2.25,
+    "sprite_bounds_px": [
+      46,
+      44,
+      100,
+      132
+    ],
+    "wall_px": 36
+  },
+  "faces": {
+    "1": "wall_south",
+    "10": "reserved",
+    "2": "wall_north",
+    "3": "wall_east",
+    "4": "wall_west",
+    "5": "roof_front",
+    "6": "roof_back",
+    "7": "gable_east",
+    "8": "gable_west",
+    "9": "eave_under"
+  },
+  "footprint_tiles": [
+    6,
+    6
+  ],
+  "frame": {
+    "size": 12.0,
+    "x0": -3.0,
+    "y0": -5.0
+  },
+  "k": 0.5625,
+  "ortho_scale": 12.0,
+  "pixel_map": "u=(x-x0)*16, v=(y'-y0)*16",
+  "res": 192,
+  "roof": "gable_h",
+  "roof_rise_units": 4.5,
+  "storeys": 2,
+  "unit_px": 16.0,
+  "version": "v4-b1/1",
+  "views": {
+    "east": {
+      "bad_alpha_px": 0,
+      "bad_id_px": 0,
+      "raw": "raw/east.bin",
+      "rotation_deg": 90
+    },
+    "north": {
+      "bad_alpha_px": 0,
+      "bad_id_px": 0,
+      "raw": "raw/north.bin",
+      "rotation_deg": 180
+    },
+    "south": {
+      "bad_alpha_px": 0,
+      "bad_id_px": 0,
+      "raw": "raw/south.bin",
+      "rotation_deg": 0
+    },
+    "west": {
+      "bad_alpha_px": 0,
+      "bad_id_px": 0,
+      "raw": "raw/west.bin",
+      "rotation_deg": 270
+    }
+  },
+  "wall_units": 4.0
+}

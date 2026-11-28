@@ -1,0 +1,25 @@
+{
+  "id": "dornwald",
+  "name": "Dornwald",
+  "order": 1,
+  "color": [0.75, 0.36, 0.30],
+  "alignment": "neutral",
+  "species_id": "human",
+  "political_traits": ["martial", "expansionist", "agrarian", "communal", "defensive"],
+  "hunt_preference": "rabbit",
+  "stats": {
+    "aggression": 0.7,
+    "intelligence": 0.55,
+    "fertility": 1.0,
+    "industriousness": 0.75,
+    "sociability": 0.55,
+    "wanderlust": 0.5
+  },
+  "settlements": {
+    "city_count": 1,
+    "village_count": 2,
+    "village_specialties": ["farm", "stone"]
+  },
+  "military": {"max_army": 30.0, "ranged_ratio": 0.33},
+  "economy": {"trade_bonus": 0.05, "food_focus": 0.3}
+}

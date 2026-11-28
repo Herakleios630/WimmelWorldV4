@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource path="res://tests/ww13_account_benchmark.gd" type="Script" id="1"]
+[node name="WW13AccountBenchmark" type="Node"]
+script = ExtResource("1")

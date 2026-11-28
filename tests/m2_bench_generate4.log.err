@@ -1,0 +1,35 @@
+SCRIPT ERROR: Invalid call. Nonexistent function 'get_next_seq' in base 'RefCounted (WWEventScheduler)'.
+   at: WWWorldSim.snapshot (res://addons/wimmelworld/core/world_sim.gd:193)
+   GDScript backtrace (most recent call first):
+       [0] snapshot (res://addons/wimmelworld/core/world_sim.gd:193)
+       [1] _capture (res://tests/m2_entry_benchmark.gd:38)
+       [2] _generate (res://tests/m2_entry_benchmark.gd:65)
+       [3] _make_main (res://tests/m2_entry_benchmark.gd:35)
+SCRIPT ERROR: Invalid call. Nonexistent function 'get_next_seq' in base 'RefCounted (WWEventScheduler)'.
+   at: WWWorldSim.snapshot (res://addons/wimmelworld/core/world_sim.gd:193)
+   GDScript backtrace (most recent call first):
+       [0] snapshot (res://addons/wimmelworld/core/world_sim.gd:193)
+       [1] _capture (res://tests/m2_entry_benchmark.gd:38)
+       [2] _generate (res://tests/m2_entry_benchmark.gd:75)
+       [3] _make_main (res://tests/m2_entry_benchmark.gd:35)
+SCRIPT ERROR: Invalid call. Nonexistent function 'get_next_seq' in base 'RefCounted (WWEventScheduler)'.
+   at: WWWorldSim.snapshot (res://addons/wimmelworld/core/world_sim.gd:193)
+   GDScript backtrace (most recent call first):
+       [0] snapshot (res://addons/wimmelworld/core/world_sim.gd:193)
+       [1] _record_keyframe (res://demo/main.gd:1338)
+       [2] _process (res://demo/main.gd:105)
+SCRIPT ERROR: Invalid call. Nonexistent function 'get_next_seq' in base 'RefCounted (WWEventScheduler)'.
+   at: WWWorldSim.restore (res://addons/wimmelworld/core/world_sim.gd:215)
+   GDScript backtrace (most recent call first):
+       [0] restore (res://addons/wimmelworld/core/world_sim.gd:215)
+       [1] _restore (res://tests/m2_entry_benchmark.gd:58)
+       [2] _generate (res://tests/m2_entry_benchmark.gd:79)
+       [3] _make_main (res://tests/m2_entry_benchmark.gd:35)
+SCRIPT ERROR: Invalid call. Nonexistent function 'get_next_seq' in base 'RefCounted (WWEventScheduler)'.
+   at: WWWorldSim.snapshot (res://addons/wimmelworld/core/world_sim.gd:193)
+   GDScript backtrace (most recent call first):
+       [0] snapshot (res://addons/wimmelworld/core/world_sim.gd:193)
+       [1] _capture (res://tests/m2_entry_benchmark.gd:38)
+       [2] _generate (res://tests/m2_entry_benchmark.gd:85)
+       [3] _make_main (res://tests/m2_entry_benchmark.gd:35)
+BENCH_CHECK FAIL snapshot restore matches normal continuation

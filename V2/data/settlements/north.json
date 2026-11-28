@@ -1,0 +1,13 @@
+{
+  "id": "north",
+  "display_name": "North",
+  "faction_id": "valley",
+  "center": [12, 12],
+  "providers": [
+    {
+      "id": "north_granary",
+      "resource_id": "grain",
+      "tile": [15, 12]
+    }
+  ]
+}

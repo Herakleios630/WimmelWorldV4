@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WimmelWorld · S1a Siedlungen</title>
+<style>
+  :root { --bg:#0b0d10; --panel:#141820; --line:#26303c; --text:#dce6f2;
+    --muted:#8a99aa; --accent:#e9a14a; --ok:#9cd67a; --bad:#ef7d7d; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; background:var(--bg); color:var(--text);
+    font:12px/1.45 Consolas, "Cascadia Mono", monospace; }
+  #app { display:grid; grid-template-columns:320px 1fr; min-height:100vh; }
+  aside { background:var(--panel); border-right:1px solid var(--line);
+    padding:14px; overflow:auto; max-height:100vh; position:sticky; top:0; }
+  main { padding:16px; min-width:0; }
+  h1 { margin:0; font-size:15px; letter-spacing:.04em; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin:4px 0 12px; }
+  label { display:block; color:var(--muted); margin:10px 0 4px; }
+  input, button { background:#1d2530; color:var(--text); border:1px solid var(--line);
+    border-radius:3px; padding:6px 8px; font:inherit; }
+  input { width:100%; }
+  button { cursor:pointer; }
+  button:hover, button.on { border-color:var(--accent); color:#fff; }
+  .row { display:flex; gap:6px; }
+  .row input { flex:1; }
+  .views { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+  #planlink { display:block; margin-top:10px; color:var(--accent);
+    text-decoration:none; border-bottom:1px dotted var(--accent); }
+  .box { border-top:1px solid var(--line); margin-top:12px; padding-top:10px; }
+  .boxhead { display:flex; justify-content:space-between; align-items:center;
+    color:var(--muted); margin-bottom:6px; }
+  #stats { white-space:pre-wrap; color:var(--muted); font-size:11px; }
+  #tests { white-space:pre-wrap; font-size:10.5px; color:var(--muted);
+    max-height:320px; overflow:auto; margin:0; }
+  #badge { padding:1px 7px; border-radius:3px; border:1px solid var(--line);
+    font-weight:700; font-size:10px; }
+  #badge.ok { color:var(--ok); border-color:#3f6b45; }
+  #badge.bad { color:var(--bad); border-color:#7a3a3a; }
+  #head { display:flex; justify-content:space-between; align-items:flex-end;
+    gap:12px; width:100%; max-width:1024px; }
+  #title { color:var(--accent); font-weight:700; font-size:14px; }
+  #meta { color:var(--muted); }
+  #stamp { color:var(--ok); border:1px solid #3f6b45; border-radius:4px;
+    padding:2px 9px; font-weight:700; letter-spacing:.06em; }
+  #stamp.bad { color:var(--bad); border-color:#7a3a3a; }
+  #frame { background:#080b0e; border:1px solid var(--line); border-radius:4px;
+    display:inline-block; margin-top:10px; max-width:100%; overflow:auto; }
+  canvas { display:block; width:1024px; height:1024px; max-width:100%; }
+  #legend { max-width:1024px; margin-top:10px; display:flex; flex-wrap:wrap;
+    gap:6px 14px; align-items:center; color:var(--muted); min-height:32px; }
+  .chip { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+  .sw { width:12px; height:12px; border:1px solid rgba(255,255,255,.25);
+    border-radius:2px; display:inline-block; }
+  .bar { width:260px; height:12px; border:1px solid rgba(255,255,255,.25);
+    border-radius:2px; }
+  .note { color:var(--muted); }
+  #sites-wrap { margin-top:16px; max-width:1024px; }
+  #sites-wrap h2 { font-size:13px; color:var(--accent); margin:0 0 8px; }
+  .table-scroll { max-height:460px; overflow:auto; border:1px solid var(--line);
+    border-radius:4px; }
+  table { width:100%; border-collapse:collapse; font-size:10px; }
+  th, td { padding:3px 5px; border-bottom:1px solid #1e2732; text-align:right;
+    white-space:nowrap; }
+  th { position:sticky; top:0; background:#1a2029; color:var(--muted);
+    font-weight:700; z-index:1; }
+  th:nth-child(1), td:nth-child(1), th:nth-child(2), td:nth-child(2),
+  th:nth-child(3), td:nth-child(3), th:nth-child(12), td:nth-child(12) {
+    text-align:left; }
+  tbody tr:hover { background:#1a222c; }
+  .dot { width:8px; height:8px; border-radius:2px; display:inline-block;
+    margin-right:5px; border:1px solid rgba(255,255,255,.25); }
+  body.shot { overflow:hidden; }
+  body.shot #app { display:block; padding:14px 20px 10px; }
+  body.shot aside { display:none; }
+  body.shot main { padding:0; display:flex; flex-direction:column; align-items:center; }
+  body.shot #frame { border:1px solid #26303c; margin-top:8px; }
+  body.shot #head, body.shot #legend { max-width:1024px; }
+  body.shot canvas { max-width:none; }
+  body.shot #sites-wrap { display:none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>WimmelWorld <span>S1a</span></h1>
+    <div class="sub">Site-/Tier-Datenmodell · 90 Siedlungen<br>
+      3 Nationen · 6 Tiers · 71×71 km</div>
+    <label for="seed">Seed</label>
+    <div class="row">
+      <input id="seed" type="number" min="1" max="999999" value="7">
+      <button id="regen">Neu</button>
+    </div>
+    <label>Ansicht</label>
+    <div class="views">
+      <button data-view="height">Höhe</button>
+      <button data-view="river">Fluss</button>
+      <button data-view="sites">Sites</button>
+      <button data-view="tiers">Tiers</button>
+    </div>
+    <a id="planlink" href="plan.html">Dorf-Plan S1b</a>
+    <div class="box"><div class="boxhead"><span>Siedlungsdaten</span></div><div id="stats"></div></div>
+    <div class="box">
+      <div class="boxhead"><span>Selbsttest</span><span id="badge">–</span></div>
+      <pre id="tests"></pre>
+    </div>
+  </aside>
+  <main>
+    <div id="head">
+      <div><div id="title"></div><div id="meta"></div></div>
+      <div id="stamp">SETTLEMENTS_OK</div>
+    </div>
+    <div id="frame"><canvas id="view" width="1024" height="1024"></canvas></div>
+    <div id="legend"></div>
+    <section id="sites-wrap">
+      <h2>Site-Liste · 90 Siedlungen</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>Nation</th><th>Tier</th><th>Einwohner</th>
+              <th>Fläche ha</th><th>Kante m</th><th>Häuser</th>
+              <th>Potenzial</th><th>Höhe m</th><th>Fluss</th><th>Küste</th>
+              <th>Primär</th><th>Haupt</th><th>Neben</th><th>Kult</th>
+              <th>Klöster</th><th>Burg</th><th>Kathedrale</th><th>Hafen</th>
+            </tr>
+          </thead>
+          <tbody id="sites-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="../world/gen.js"></script>
+<script src="settlements.js"></script>
+<script src="plan.js"></script>
+<script src="render.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "id": "ork_warband",
+  "name": "Ork-Waaagh",
+  "order": 3,
+  "optional": true,
+  "color": [0.42, 0.62, 0.28],
+  "alignment": "evil",
+  "species_id": "ork",
+  "political_traits": ["martial", "expansionist", "communal", "agrarian", "defensive"],
+  "hunt_preference": "rabbit",
+  "stats": {
+    "aggression": 1.4,
+    "intelligence": 0.45,
+    "fertility": 1.2,
+    "industriousness": 0.7,
+    "sociability": 0.4,
+    "wanderlust": 0.7
+  },
+  "settlements": {
+    "city_count": 0,
+    "village_count": 0,
+    "camp_count": 1,
+    "village_specialties": ["spore"]
+  },
+  "military": {"max_army": 40.0, "ranged_ratio": 0.15},
+  "economy": {"trade_bonus": 0.0, "food_focus": 0.1}
+}

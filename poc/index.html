@@ -1,0 +1,1357 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WimmelWorld · Asset-Viewer</title>
+<style>
+  :root { --bg:#0b0d10; --panel:#141820; --line:#26303c; --text:#dce6f2;
+    --muted:#8a99aa; --accent:#e9a14a; --ok:#9cd67a; --bad:#ef7d7d; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; min-height:100%; background:var(--bg); color:var(--text);
+    font:12px/1.45 Consolas, "Cascadia Mono", monospace; }
+  #app { display:grid; grid-template-columns:300px 1fr; min-height:100vh; }
+  aside { background:var(--panel); border-right:1px solid var(--line);
+    padding:12px; overflow:auto; max-height:100vh; position:sticky; top:0; }
+  main { padding:16px; min-width:0; display:flex; flex-direction:column; gap:10px; }
+  h1 { margin:0 0 2px; font-size:14px; letter-spacing:.04em; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin-bottom:12px; }
+  .grp { border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
+  label { display:block; color:var(--muted); margin:8px 0 3px; }
+  select, button, input[type=range] { width:100%; }
+  select, button { background:#1d2530; color:var(--text); border:1px solid var(--line);
+    border-radius:3px; padding:6px 8px; font:inherit; }
+  button { cursor:pointer; margin-top:8px; }
+  button:hover { border-color:var(--accent); }
+  input[type=range] { accent-color:var(--accent); }
+  .checks label { display:flex; gap:8px; align-items:center; color:var(--text);
+    margin:5px 0; }
+  .checks input { width:auto; accent-color:var(--accent); }
+  #top { display:flex; align-items:center; gap:12px; }
+  #banner { padding:3px 10px; border-radius:4px; border:1px solid var(--line);
+    color:var(--muted); font-weight:700; }
+  #banner.ok { color:var(--ok); border-color:#3f6b45; }
+  #banner.bad { color:var(--bad); border-color:#7a3a3a; }
+  #title { color:var(--accent); font-weight:700; }
+  #frame { background:
+      linear-gradient(45deg,#121820 25%,transparent 25%),
+      linear-gradient(-45deg,#121820 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#121820 75%),
+      linear-gradient(-45deg,transparent 75%,#121820 75%);
+    background-size:16px 16px; background-position:0 0,0 8px,8px -8px,-8px 0;
+    border:1px solid var(--line); border-radius:6px; padding:12px;
+    display:inline-block; max-width:100%; overflow:auto; align-self:flex-start; }
+  canvas { display:block; image-rendering:pixelated; }
+  #embed { display:none; width:100%; height:calc(100vh - 150px); border:1px solid var(--line);
+    border-radius:6px; background:#0b0d10; }
+  #embed iframe { width:100%; height:100%; border:0; display:block; }
+  #metrics { color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
+  #selftest { white-space:pre-wrap; font-size:11px; color:var(--muted);
+    max-height:260px; overflow:auto; border-top:1px solid var(--line);
+    padding-top:8px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  body.shot #app { display:block; }
+  body.shot aside, body.shot #top, body.shot #metrics, body.shot #selftest { display:none; }
+  body.shot main { padding:0; display:flex; align-items:center;
+    justify-content:center; min-height:100vh; }
+  body.shot #frame { border:0; border-radius:0; padding:0; margin:0;
+    display:block; min-height:0; overflow:visible; background:transparent;
+    align-self:center; }
+  body.shot canvas { max-width:none; background:
+      linear-gradient(45deg,#121820 25%,transparent 25%),
+      linear-gradient(-45deg,#121820 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#121820 75%),
+      linear-gradient(-45deg,transparent 75%,#121820 75%);
+    background-size:16px 16px; background-position:0 0,0 8px,8px -8px,-8px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>WimmelWorld <span>Asset-Viewer</span></h1>
+    <div class="sub">Houses · Props · Church · Castle · Town · Craft · Nature<br>
+      Per-Face-Licht · Cache · Quell-Effekte · Animation</div>
+    <label for="cat">Kategorie</label>
+    <select id="cat"></select>
+    <label for="asset">Asset</label>
+    <select id="asset"></select>
+    <div class="grp">
+      <label for="rot">Rotation</label>
+      <select id="rot">
+        <option value="0">0 deg</option>
+        <option value="90">90 deg</option>
+        <option value="180">180 deg</option>
+        <option value="270">270 deg</option>
+      </select>
+      <label for="palette">Palette</label>
+      <select id="palette"></select>
+      <label for="zoom">Zoom</label>
+      <select id="zoom">
+        <option value="1">1x</option>
+        <option value="2">2x</option>
+        <option value="3">3x</option>
+        <option value="4">4x</option>
+        <option value="6">6x</option>
+        <option value="8">8x</option>
+      </select>
+      <label for="time">Tageszeit <span id="timeOut">12.0 h</span></label>
+      <input id="time" type="range" min="0" max="24" step="0.25" value="12">
+      <label for="doy">Jahrestag <span id="doyOut">Tag 172</span></label>
+      <input id="doy" type="range" min="1" max="365" step="1" value="172">
+      <div class="checks">
+        <label><input id="normal" type="checkbox"> Normal-View</label>
+        <label><input id="snow" type="checkbox"> Schnee</label>
+        <label><input id="masks" type="checkbox"> Face-IDs / Maske</label>
+      </div>
+      <button id="test">Selbsttest ausfuehren</button>
+    </div>
+    <div class="grp" id="stats"></div>
+    <div class="grp"><label>Selbsttest</label><div id="selftest">?</div></div>
+  </aside>
+  <main>
+    <div id="top"><span id="banner">VIEWER</span><span id="title"></span></div>
+    <div id="frame"><canvas id="view" width="300" height="220"></canvas></div>
+    <div id="embed"></div>
+    <div id="metrics"></div>
+  </main>
+</div>
+<script>window.HK_VIEWER = true;</script>
+<script src="housekit/core.js"></script>
+<script src="housekit/palettes.js"></script>
+<script src="housekit/ephem.js"></script>
+<script src="_pipeline/pipeline.js"></script>
+<script src="housekit/blockout/l_iso_data.js"></script>
+<script src="housekit/blockout/row_iso_data.js"></script>
+<script src="housekit/blockout/farm2_iso_data.js"></script>
+<script src="props/blockout/prop_iso_data.js"></script>
+<script src="church/blockout/church_iso_data.js"></script>
+<script src="castle/blockout/castle_iso_data.js"></script>
+<script src="town/blockout/town_iso_data.js"></script>
+<script src="craft/craft_iso_data.js"></script>
+<script src="nature/nature_iso_data.js"></script>
+<script src="farmstead/farmstead_iso_data.js"></script>
+<script src="housekit/paint_l_iso.js"></script>
+<script src="housekit/paint_row_iso.js"></script>
+<script src="housekit/paint_farm2_iso.js"></script>
+<script src="props/paint_props.js"></script>
+<script src="church/paint_church_iso.js"></script>
+<script src="castle/paint_castle_iso.js"></script>
+<script src="town/paint_town_iso.js"></script>
+<script src="craft/paint_craft_iso.js"></script>
+<script src="nature/paint_nature_iso.js"></script>
+<script src="farmstead/paint_farmstead_iso.js"></script>
+<script>
+(function () {
+  'use strict';
+  const HK = window.HK;
+  const $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const SHOT = q.get('shot') === '1';
+  const FIXED_PHASE = 1.35;
+  const DAY_TIME = 12;
+  const NIGHT_TIME = 22;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const num = (key, def, lo, hi) => {
+    if (!q.has(key)) return def;
+    const v = parseFloat(q.get(key));
+    return isFinite(v) ? clamp(v, lo, hi) : def;
+  };
+  const CATS = [
+    { id: 'house', name: 'Houses' },
+    { id: 'farmstead', name: 'Farmstead' },
+    { id: 'props', name: 'Props' },
+    { id: 'church', name: 'Church' },
+    { id: 'castle', name: 'Castle' },
+    { id: 'town', name: 'Town' },
+    { id: 'craft', name: 'Craft' },
+    { id: 'nature', name: 'Nature' },
+    { id: 'terrain', name: 'Terrain' },
+    { id: 'city', name: 'City/Chunks' }
+  ];
+  const DEFAULT_ASSET = {
+    house: 'l', farmstead: 'farm_L', props: 'tree_oak',
+    church: 'church_cathedral', castle: 'keep', town: 'town_hall',
+    craft: 'smithy', nature: 'horse', terrain: 'terrain_relief',
+    city: 'chunks_plan'
+  };
+  const view = {
+    cat: q.get('cat') || 'house',
+    asset: q.get('asset') || '',
+    rot: [0, 90, 180, 270].indexOf(parseInt(q.get('rot'), 10)) >= 0
+      ? parseInt(q.get('rot'), 10) : 0,
+    palette: HK.palettes.has(q.get('palette')) ? q.get('palette') : 'p01',
+    zoom: Math.round(num('zoom', 2, 1, 8)),
+    time: num('time', 12, 0, 24),
+    doy: Math.round(num('doy', 172, 1, 365)),
+    snow: q.get('snow') === '1',
+    normal: q.get('normal') === '1',
+    masks: q.get('masks') === '1',
+    seed: Math.round(num('seed', 1, 1, 9999))
+  };
+  if (!CATS.some((c) => c.id === view.cat)) view.cat = 'house';
+
+  const ID_COLORS = [[30, 30, 34], [214, 148, 84], [92, 196, 226],
+    [156, 156, 156], [244, 202, 90], [210, 220, 190], [86, 158, 74],
+    [130, 200, 110], [224, 224, 210], [214, 76, 76], [222, 184, 64],
+    [90, 150, 226], [104, 118, 172], [42, 44, 54], [122, 214, 255],
+    [244, 214, 120], [255, 132, 72], [140, 110, 70], [120, 180, 210],
+    [180, 70, 52], [74, 136, 226], [198, 162, 39], [120, 170, 90],
+    [84, 120, 160], [206, 140, 196], [230, 190, 110], [60, 160, 160],
+    [190, 120, 80], [160, 160, 210], [100, 200, 160], [240, 120, 160],
+    [180, 200, 120]];
+  const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const NAMES = {
+    church_chapel: 'Kapelle', church_parish: 'Pfarrkirche',
+    church_town: 'Stadtkirche', church_cathedral: 'Kathedrale',
+    church_monastery: 'Kloster', temple: 'Tempel', shrine: 'Schrein',
+    nave_bay: 'Schiff-Joch', tower: 'Turm', spire: 'Spitze',
+    portal: 'Portal', apse: 'Apsis', buttress: 'Strebepfeiler',
+    keep: 'Keep offen', keep_roof: 'Keep Dach', palas: 'Palas',
+    gatehouse: 'Torhaus', chapel: 'Kapelle', well_court: 'Hofbrunnen',
+    flag: 'Fahne', flag_long: 'Banner',
+    town_hall: 'Rathaus', guildhall: 'Gildenhaus', market_hall: 'Markthalle',
+    inn: 'Gasthaus', hospital: 'Spital', bathhouse: 'Badstube',
+    granary: 'Kornspeicher', warehouse: 'Lagerhaus', watermill: 'Wassermuehle',
+    windmill: 'Bockwindmuehle', windmill_tower: 'Turmwindmuehle',
+    windmill_smock: 'Smockwindmuehle'
+  };
+  const CATALOG = [];
+  const prepCache = new Map();
+  const litCache = new Map();
+  const lutCache = new Map();
+  const MAX_PREP = 6;
+  const MAX_LIT = 48;
+
+  function lruSet(map, key, val, max) {
+    if (map.has(key)) map.delete(key);
+    map.set(key, val);
+    while (map.size > max) map.delete(map.keys().next().value);
+  }
+  function keysOf(D) {
+    try { return Object.keys(D.views || {}); } catch (e) { return []; }
+  }
+  function add(list, cat, id, label, kind, sub, key) {
+    list.push({ cat: cat, id: id, label: label, kind: kind,
+      sub: sub || cat, key: key || id });
+  }
+  function buildCatalog() {
+    const house = [];
+    add(house, 'house', 'l', 'L-Haus · housekit', 'sprite', 'l');
+    for (const v of keysOf(window.HK_ROW_ISO)) {
+      add(house, 'house', 'row:' + v, 'Reihenhaus ' + v, 'sprite', 'row', v);
+    }
+    for (const a of keysOf(window.HK_FARM2_ISO)) {
+      add(house, 'house', 'farm2:' + a, 'Farm2 ' + a, 'sprite', 'farm2', a);
+    }
+    CATALOG.push.apply(CATALOG, house);
+    const farmKeys = Object.keys((window.HK_FARMSTEAD_ISO || {}).assets || {});
+    for (const n of farmKeys) {
+      add(CATALOG, 'farmstead', n, 'Farmstead ' + n, 'sprite', 'farmstead', n);
+    }
+    for (const n of keysOf(window.HK_PROP_ISO)) {
+      add(CATALOG, 'props', n, n, 'sprite', 'props', n);
+    }
+    for (const n of keysOf(window.HK_CHURCH_ISO)) {
+      add(CATALOG, 'church', n, (NAMES[n] || n) + ' · ' + n, 'sprite', 'church', n);
+    }
+    for (const n of keysOf(window.HK_CASTLE_ISO)) {
+      add(CATALOG, 'castle', n, (NAMES[n] || n) + ' · ' + n, 'sprite', 'castle', n);
+    }
+    for (const n of keysOf(window.HK_TOWN_ISO)) {
+      add(CATALOG, 'town', n, (NAMES[n] || n) + ' · ' + n, 'sprite', 'town', n);
+    }
+    for (const n of keysOf(window.HK_CRAFT_ISO)) {
+      add(CATALOG, 'craft', n, n, 'sprite', 'craft', n);
+    }
+    for (const n of keysOf(window.HK_NATURE_ISO)) {
+      add(CATALOG, 'nature', n, n, 'sprite', 'nature', n);
+    }
+    add(CATALOG, 'terrain', 'terrain_relief', 'Terrain · Relief', 'embed');
+    add(CATALOG, 'terrain', 'terrain_height', 'Terrain · Hoehen-Debug', 'embed');
+    add(CATALOG, 'city', 'chunks_plan', 'Chunks · Stadtplan', 'embed');
+    add(CATALOG, 'city', 'city_iso', 'City · ISO', 'embed');
+    add(CATALOG, 'city', 'city_top', 'City · Top-down', 'embed');
+  }
+  function catAssets(cat) { return CATALOG.filter((a) => a.cat === cat); }
+  function findAsset(cat, id) {
+    return CATALOG.find((a) => a.cat === cat && a.id === id) || null;
+  }
+  function defaultAssetFor(cat) {
+    return findAsset(cat, DEFAULT_ASSET[cat]) || catAssets(cat)[0] || null;
+  }
+
+  function decodeB64(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function pointInPoly(poly, x, y) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1];
+      const xj = poly[j][0], yj = poly[j][1];
+      if (((yi > y) !== (yj > y)) &&
+          (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  const churchNormCache = {};
+  const churchViewCache = {};
+  function churchIds(name, rot) {
+    const k = name + ':' + rot;
+    if (churchViewCache[k]) return churchViewCache[k];
+    let ids = null;
+    if (window.HK_CHURCH && typeof window.HK_CHURCH.viewIds === 'function') {
+      try { ids = window.HK_CHURCH.viewIds(name, rot); } catch (e) { ids = null; }
+    }
+    if (!ids) ids = decodeB64(window.HK_CHURCH_ISO.views[name][String(rot)]);
+    churchViewCache[k] = ids;
+    return ids;
+  }
+  function churchNormals(name, rot) {
+    const k = name + ':' + rot;
+    if (churchNormCache[k]) return churchNormCache[k];
+    const meta = window.HK_CHURCH_ISO.meta[name][String(rot)];
+    const w = meta.size[0], h = meta.size[1], n = w * h;
+    const normals = new Float32Array(n * 3);
+    const dep = new Float32Array(n);
+    for (let i = 0; i < n; i++) dep[i] = -1e9;
+    const polys = meta.faces_px || {};
+    const depths = meta.faces_depth || {};
+    const norms = meta.faces_normal || {};
+    for (const id in polys) {
+      const list = polys[id];
+      const dl = depths[id] || [];
+      const nl = norms[id] || [];
+      for (let p = 0; p < list.length; p++) {
+        const poly = list[p];
+        const d = dl[p] == null ? 0 : dl[p];
+        const nr = nl[p] || [0, 0, 1];
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const v of poly) {
+          if (v[0] < x0) x0 = v[0];
+          if (v[0] > x1) x1 = v[0];
+          if (v[1] < y0) y0 = v[1];
+          if (v[1] > y1) y1 = v[1];
+        }
+        const xa = Math.max(0, Math.floor(x0));
+        const xb = Math.min(w - 1, Math.ceil(x1));
+        const ya = Math.max(0, Math.floor(y0));
+        const yb = Math.min(h - 1, Math.ceil(y1));
+        for (let y = ya; y <= yb; y++) {
+          for (let x = xa; x <= xb; x++) {
+            if (!pointInPoly(poly, x + 0.5, y + 0.5)) continue;
+            const i = y * w + x;
+            if (d <= dep[i]) continue;
+            dep[i] = d;
+            normals[i * 3] = nr[0];
+            normals[i * 3 + 1] = nr[1];
+            normals[i * 3 + 2] = nr[2];
+          }
+        }
+      }
+    }
+    churchNormCache[k] = normals;
+    return normals;
+  }
+
+  function fillBand(lut, start, base) {
+    const colors = HK.ramp(base, 8);
+    for (let i = 0; i < 8; i++) {
+      const c = HK.hexToRgb(colors[i]);
+      const p = (start + i) * 4;
+      lut[p] = c[0]; lut[p + 1] = c[1]; lut[p + 2] = c[2]; lut[p + 3] = 255;
+    }
+  }
+  function mixHex(a, b, t) {
+    const A = HK.hexToRgb(a), B = HK.hexToRgb(b);
+    return HK.rgbToHex(A.map((v, i) => v + (B[i] - v) * t));
+  }
+  function natureLut(p) {
+    const out = HK.buildLUT(p);
+    fillBand(out, 104, p.wood);
+    fillBand(out, 112, p.facade);
+    fillBand(out, 120, mixHex(p.facade, '#ffffff', 0.18));
+    fillBand(out, 128, mixHex(p.cloth, p.facade, 0.62));
+    return out;
+  }
+  function getLut(cat, palette) {
+    const key = cat + '|' + palette;
+    if (lutCache.has(key)) {
+      const v = lutCache.get(key);
+      lutCache.delete(key);
+      lutCache.set(key, v);
+      return v;
+    }
+    let out;
+    if (cat === 'town' && window.HK_TOWN && window.HK_TOWN.buildLUT &&
+        window.HK_TOWN.palettes) {
+      out = window.HK_TOWN.buildLUT(window.HK_TOWN.palettes.get(palette));
+    } else if (cat === 'nature') {
+      if (window.HK_NATURE && window.HK_NATURE.lut &&
+          window.HK_NATURE.state) {
+        window.HK_NATURE.state.palette = palette;
+        try { out = window.HK_NATURE.lut(); } catch (e) { out = null; }
+      }
+      if (!out) out = natureLut(HK.palettes.get(palette));
+    } else {
+      out = HK.buildLUT(HK.palettes.get(palette));
+    }
+    lruSet(lutCache, key, out, 24);
+    return out;
+  }
+  function indexToRGBA(index, lut) {
+    if (index && typeof index.toRGBA === 'function') return index.toRGBA(lut);
+    const data = index.data;
+    const out = new Uint8ClampedArray(data.length * 4);
+    for (let i = 0; i < data.length; i++) {
+      const v = data[i];
+      if (!v) continue;
+      const p = v * 4, o = i * 4;
+      out[o] = lut[p]; out[o + 1] = lut[p + 1];
+      out[o + 2] = lut[p + 2]; out[o + 3] = lut[p + 3];
+    }
+    return out;
+  }
+  function facesOf(normals, n) {
+    if (HK.ephem.faceIndex) return HK.ephem.faceIndex(normals, n);
+    return null;
+  }
+  function litFaces(base, faces, normals, sun) {
+    if (faces && HK.ephem.litRGBAFaces) {
+      return HK.ephem.litRGBAFaces(base, faces, sun, { gamma: 1 });
+    }
+    return HK.ephem.litRGBA(base, normals, sun, { gamma: 1 });
+  }
+
+  function prepare(asset, st, fresh) {
+    const key = asset.cat + '|' + asset.id + '|' + st.rot + '|' + st.seed;
+    if (!fresh && prepCache.has(key)) {
+      const hit = prepCache.get(key);
+      prepCache.delete(key);
+      prepCache.set(key, hit);
+      return hit;
+    }
+    let comp, ids, normals;
+    const sub = asset.sub;
+    if (sub === 'l') {
+      comp = HK.liso.paint({ rot: st.rot, style: 'fachwerk', seed: st.seed });
+      ids = comp.ids; normals = comp.normals;
+    } else if (sub === 'row') {
+      comp = HK.rowiso.paint({ variant: asset.key, rot: st.rot,
+        style: 'fachwerk', seed: st.seed });
+      ids = comp.ids; normals = comp.normals;
+    } else if (sub === 'farm2') {
+      comp = HK.farm2iso.paint({ asset: asset.key, rot: st.rot,
+        seed: st.seed, snow: false });
+      ids = comp.ids; normals = comp.normals;
+    } else if (sub === 'props') {
+      comp = window.HK_PROPS.paintProp(asset.key, st.rot, { snow: false });
+      ids = comp.mask; normals = comp.normals;
+    } else if (sub === 'church') {
+      comp = window.HK_CHURCH.paintAsset(asset.key, st.rot,
+        { seed: st.seed, snow: false });
+      ids = comp.ids || comp.mask || churchIds(asset.key, st.rot);
+      normals = comp.normals || churchNormals(asset.key, st.rot);
+    } else if (sub === 'castle') {
+      comp = window.HK_CASTLE.paintProp(asset.key, st.rot, { snow: false });
+      ids = comp.mask; normals = comp.normals;
+    } else if (sub === 'town') {
+      comp = window.HK_TOWN.paint({ asset: asset.key, rot: st.rot,
+        seed: st.seed, palette: st.palette, snow: false,
+        time: st.time / 24 });
+      ids = comp.ids; normals = comp.normals;
+    } else if (sub === 'craft') {
+      comp = HK.craftiso.paint({ trade: asset.key, rot: st.rot,
+        style: 'fachwerk', seed: st.seed });
+      ids = comp.ids; normals = comp.normals;
+    } else if (sub === 'nature') {
+      comp = window.HK_NATURE.paintNature(asset.key, st.rot, { snow: false });
+      ids = comp.mask || comp.ids; normals = comp.normals;
+    } else if (sub === 'farmstead') {
+      comp = window.HK.farmstead.paint({ asset: asset.key, rot: st.rot,
+        style: 'fachwerk', seed: st.seed });
+      ids = comp.ids; normals = comp.normals;
+    } else {
+      throw new Error('unknown asset type ' + sub);
+    }
+    if (!comp || !comp.index || !comp.width || !comp.height) {
+      throw new Error('empty comp ' + asset.id);
+    }
+    const n = comp.width * comp.height;
+    if (!ids || ids.length !== n) throw new Error('bad ids ' + asset.id);
+    if (!normals || normals.length !== n * 3) {
+      throw new Error('bad normals ' + asset.id);
+    }
+    const prep = { comp: comp, ids: ids, normals: normals, asset: asset,
+      w: comp.width, h: comp.height,
+      faces: (comp.faces && comp.faces.index && comp.faces.table)
+        ? comp.faces : facesOf(normals, n), glow: null };
+    if (!fresh) lruSet(prepCache, key, prep, MAX_PREP);
+    return prep;
+  }
+
+  function idColor(id) {
+    const c = ID_COLORS[id % ID_COLORS.length] || [240, 240, 240];
+    return c;
+  }
+  function maskRGBA(ids, w, h) {
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (!id) continue;
+      const c = idColor(id);
+      const o = i * 4;
+      out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255;
+    }
+    return out;
+  }
+  function applySnow(out, comp, normals, w, h) {
+    const data = comp.index.data;
+    const em = comp.emissive;
+    for (let i = 0; i < data.length; i++) {
+      const v = data[i];
+      if (!v) continue;
+      if (em && em[i]) continue;
+      if (v >= 56 && v <= 63) continue;
+      const nz = normals[i * 3 + 2];
+      if (nz <= 0.30) continue;
+      const x = i % w, y = (i / w) | 0;
+      const cov = Math.min(1, (nz - 0.20) * 3.0);
+      const bayer = BAYER4[(y & 3) * 4 + (x & 3)] / 16;
+      if (cov < 0.98 && bayer > cov) continue;
+      const t = 0.62 + 0.30 * Math.min(1, (nz - 0.20) * 3.0);
+      const o = i * 4;
+      out[o] = out[o] * (1 - t) + 236 * t;
+      out[o + 1] = out[o + 1] * (1 - t) + 242 * t;
+      out[o + 2] = out[o + 2] * (1 - t) + 249 * t;
+      out[o + 3] = 255;
+    }
+  }
+  function n2hash(ix, iy) {
+    let n = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263)) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177) | 0;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+  function noise2(x, y) {
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    const fx = x - x0, fy = y - y0;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = n2hash(x0, y0), b = n2hash(x0 + 1, y0);
+    const c = n2hash(x0, y0 + 1), d = n2hash(x0 + 1, y0 + 1);
+    const top = a + (b - a) * sx;
+    const bot = c + (d - c) * sx;
+    return top + (bot - top) * sy;
+  }
+  function clusterPixels(list, w, radius) {
+    if (!list.length) return [];
+    const has = new Set(list);
+    const seen = new Set();
+    const groups = [];
+    for (const start of list) {
+      if (seen.has(start)) continue;
+      const stack = [start];
+      const cells = [];
+      seen.add(start);
+      while (stack.length) {
+        const i = stack.pop();
+        cells.push(i);
+        const x = i % w, y = (i / w) | 0;
+        for (let dy = -radius; dy <= radius; dy++) {
+          for (let dx = -radius; dx <= radius; dx++) {
+            if (!dx && !dy) continue;
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || ny < 0) continue;
+            const ni = ny * w + nx;
+            if (has.has(ni) && !seen.has(ni)) {
+              seen.add(ni);
+              stack.push(ni);
+            }
+          }
+        }
+      }
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      for (const i of cells) {
+        const x = i % w, y = (i / w) | 0;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+      groups.push({ x0: x0, y0: y0, x1: x1, y1: y1, n: cells.length,
+        cx: (x0 + x1) * 0.5, cy: (y0 + y1) * 0.5 });
+    }
+    return groups.sort((a, b) => a.cx - b.cx);
+  }
+  function buildHalo(boxes, r, w, h) {
+    const halo = new Float32Array(w * h);
+    for (const b of boxes) {
+      const xa = Math.max(0, Math.floor(b.cx - r));
+      const xb = Math.min(w - 1, Math.ceil(b.cx + r));
+      const ya = Math.max(0, Math.floor(b.cy - r));
+      const yb = Math.min(h - 1, Math.ceil(b.cy + r));
+      for (let y = ya; y <= yb; y++) {
+        for (let x = xa; x <= xb; x++) {
+          const dx = x - b.cx, dy = y - b.cy;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= r * r) continue;
+          const gmod = 0.62 + 0.72 * noise2(x * 0.21 + 2.2, y * 0.21 - 1.7);
+          let f = 1 - Math.sqrt(d2) / r;
+          f = Math.round(f * f * gmod * 8) / 8;
+          halo[y * w + x] += f;
+        }
+      }
+    }
+    return halo;
+  }
+  function glowOf(prep, asset) {
+    if (prep.glow) return prep.glow;
+    const comp = prep.comp, w = prep.w, h = prep.h;
+    const sub = asset.sub;
+    let hard = [], soft = [];
+    if (sub === 'l' || sub === 'row' || sub === 'farm2') {
+      const em = comp.emissive;
+      const hardPx = [], softPx = [];
+      if (em) {
+        for (let i = 0; i < em.length; i++) {
+          if (em[i] === 1) hardPx.push(i);
+          else if (sub === 'farm2' && em[i] === 2) softPx.push(i);
+        }
+      }
+      hard = clusterPixels(hardPx, w, 3).filter((b) => b.n >= 4);
+      if (sub === 'farm2') {
+        soft = clusterPixels(softPx, w, 3).filter((b) => b.n >= 4);
+      }
+    }
+    prep.glow = {
+      hard: hard, soft: soft,
+      haloHard: buildHalo(hard, 15, w, h),
+      haloSoft: buildHalo(soft, 13, w, h)
+    };
+    return prep.glow;
+  }
+  function winFactor(t, doy, seed, sub) {
+    const sun = HK.ephem.sunFor(t, doy);
+    const dark = 1 - HK.ephem.smoothstep(-0.03, 0.14, sun.elev);
+    if (sub === 'church') return HK.ephem.smoothstep(0.35, 0.75, dark);
+    const wake = 5.8 + (seed % 5) * 0.1;
+    const sleep = 21.8 + (seed % 6) * 0.3;
+    if (!(t >= wake && t < sleep)) return 0;
+    return HK.ephem.smoothstep(0.35, 0.75, dark);
+  }
+  function applyGlow(out, prep, asset, st, phase) {
+    const sub = asset.sub;
+    if (sub === 'craft') return out;
+    if (sub === 'town') {
+      const sun = HK.ephem.sunFor(st.time, st.doy);
+      const lamp = Math.max(0, Math.min(1, 1 - sun.twi));
+      if (lamp <= 0) return out;
+      const em = prep.comp.emissive;
+      if (!em) return out;
+      for (let i = 0; i < em.length; i++) {
+        if (!em[i]) continue;
+        const o = i * 4;
+        out[o] += 72 * lamp; out[o + 1] += 46 * lamp; out[o + 2] += 16 * lamp;
+      }
+      return out;
+    }
+    const win = winFactor(st.time, st.doy, st.seed, sub);
+    if (win <= 0) return out;
+    const em = prep.comp.emissive;
+    const w = prep.w;
+    if (sub === 'church') {
+      for (let i = 0; i < prep.ids.length; i++) {
+        const id = prep.ids[i];
+        if (id !== 2 && id !== 14) continue;
+        const cf = win * (0.9 + 0.1 * Math.sin(i * 0.13));
+        const o = i * 4;
+        out[o] += 236 * cf; out[o + 1] += 156 * cf; out[o + 2] += 66 * cf;
+      }
+      return out;
+    }
+    if (!em) return out;
+    const winF = win * (0.94 + 0.06 * Math.sin(phase * 1.7));
+    for (let i = 0; i < em.length; i++) {
+      const e = em[i];
+      if (!e) continue;
+      const emK = (sub === 'farm2' && e === 2) ? 0.52 : 1;
+      const cf = winF * (0.92 + 0.08 *
+        Math.sin(phase * 1.8 + (i % w) * 0.13 + ((i / w) | 0) * 0.09)) * emK;
+      const o = i * 4;
+      out[o] += 236 * cf; out[o + 1] += 156 * cf; out[o + 2] += 66 * cf;
+    }
+    if (sub === 'l' || sub === 'row' || sub === 'farm2') {
+      const g = glowOf(prep, asset);
+      const wf = 0.88 + 0.12 * Math.sin(phase * 1.6);
+      const hh = g.haloHard, hs = g.haloSoft;
+      for (let i = 0; i < hh.length; i++) {
+        if (em[i]) continue;
+        const a = hh[i], b = hs[i];
+        if (!a && !b) continue;
+        const o = i * 4;
+        if (a) {
+          const k = 0.17 * winF * wf * a;
+          out[o] += 255 * k; out[o + 1] += 152 * k; out[o + 2] += 72 * k;
+        }
+        if (b) {
+          const k = 0.07 * winF * wf * b;
+          out[o] += 255 * k; out[o + 1] += 168 * k; out[o + 2] += 96 * k;
+        }
+      }
+    }
+    return out;
+  }
+
+  function baseRender(prep, asset, st) {
+    if (asset.sub === 'farmstead') return effectRGBA(prep, asset, st, 0);
+    const base = indexToRGBA(prep.comp.index, getLut(asset.cat, st.palette));
+    const sun = HK.ephem.sunFor(st.time, st.doy);
+    const out = litFaces(base, prep.faces, prep.normals, sun);
+    if (st.snow) applySnow(out, prep.comp, prep.normals, prep.w, prep.h);
+    return out;
+  }
+  function craftRGBA(prep, asset, st, phase) {
+    const lut = getLut('craft', st.palette);
+    let fx = null;
+    if (HK.craftiso.fxFor) {
+      try { fx = HK.craftiso.fxFor(asset.key); } catch (e) { fx = null; }
+    }
+    const opts = { time: st.time, doy: st.doy, snow: st.snow,
+      phase: phase, seed: st.seed };
+    if (fx) opts.fx = fx;
+    const lit = HK.craftiso.lightRGBA(prep.comp, lut, opts);
+    let smoke = null;
+    if (fx && fx.smoke && HK.craftiso.smokeRGBA) {
+      try { smoke = HK.craftiso.smokeRGBA(prep.comp, opts); } catch (e) {
+        smoke = null;
+      }
+    }
+    return { lit: lit, smoke: smoke, fx: fx };
+  }
+  function effectRGBA(prep, asset, st, phase) {
+    if (asset.sub === 'farmstead' && window.HK.farmstead) {
+      const lut = window.HK.farmstead.lutFor(st.palette);
+      if (st.snow) {
+        return window.HK.farmstead.snowRGBA(prep.comp, 1,
+          { lut: lut, time: st.time, doy: st.doy, palette: st.palette }).rgba;
+      }
+      return window.HK.farmstead.litRGBA(prep.comp,
+        { lut: lut, time: st.time, doy: st.doy, palette: st.palette });
+    }
+    if (asset.sub === 'craft') return craftRGBA(prep, asset, st, phase).lit;
+    const out = baseRender(prep, asset, st);
+    return applyGlow(out, prep, asset, st, phase);
+  }
+  function normalFor(prep, asset) {
+    if (asset.sub === 'farmstead' && window.HK.farmstead &&
+        window.HK.farmstead.normalRGBA) {
+      return window.HK.farmstead.normalRGBA(prep.comp);
+    }
+    if (asset.sub === 'craft' && HK.craftiso.normalRGBA) {
+      return HK.craftiso.normalRGBA(prep.comp);
+    }
+    return HK.ephem.normalRGBA(prep.comp.index.data, prep.normals,
+      prep.w, prep.h);
+  }
+  function maskFor(prep, asset) {
+    if (asset.sub === 'farmstead' && window.HK.farmstead &&
+        window.HK.farmstead.maskRGBA) {
+      return window.HK.farmstead.maskRGBA(prep.comp);
+    }
+    if (asset.sub === 'craft' && HK.craftiso.maskRGBA) {
+      return HK.craftiso.maskRGBA(prep.comp);
+    }
+    return maskRGBA(prep.ids, prep.w, prep.h);
+  }
+
+  function makeCanvas(rgba, w, h) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+    return c;
+  }
+  function litKey(asset, st) {
+    return asset.cat + '|' + asset.id + '|' + st.rot + '|' + st.palette +
+      '|' + st.time + '|' + st.doy + '|' + (st.snow ? 1 : 0) + '|' + st.seed;
+  }
+  function staticEntry(prep, asset, st) {
+    const key = litKey(asset, st);
+    if (litCache.has(key)) {
+      const hit = litCache.get(key);
+      litCache.delete(key);
+      litCache.set(key, hit);
+      return hit;
+    }
+    const rgba = effectRGBA(prep, asset, st, 0);
+    const entry = { w: prep.w, h: prep.h, rgba: rgba,
+      canvas: makeCanvas(rgba, prep.w, prep.h) };
+    lruSet(litCache, key, entry, MAX_LIT);
+    return entry;
+  }
+  function drawEntry(entry, zoom) {
+    const cv = $('view');
+    cv.width = entry.w; cv.height = entry.h;
+    cv.style.width = (entry.w * zoom) + 'px';
+    cv.style.height = (entry.h * zoom) + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, entry.w, entry.h);
+    ctx.drawImage(entry.canvas, 0, 0);
+  }
+
+  let currentAsset = null;
+  let currentPrepared = null;
+  let iframe = null;
+  let animRaf = 0;
+  let animLast = 0;
+  const ANIM_MS = 66;
+  const craftLitCanvas = document.createElement('canvas');
+  const craftSmokeCanvas = document.createElement('canvas');
+
+  function drawCraftFrame(asset, st, phase) {
+    const prep = prepare(asset, st);
+    const cv = $('view');
+    const w = prep.w, h = prep.h;
+    cv.width = w; cv.height = h;
+    cv.style.width = (w * st.zoom) + 'px';
+    cv.style.height = (h * st.zoom) + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    let rgba;
+    if (st.normal) {
+      rgba = normalFor(prep, asset);
+      craftLitCanvas.width = w; craftLitCanvas.height = h;
+      craftLitCanvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(craftLitCanvas, 0, 0);
+    } else if (st.masks) {
+      rgba = maskFor(prep, asset);
+      craftLitCanvas.width = w; craftLitCanvas.height = h;
+      craftLitCanvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(craftLitCanvas, 0, 0);
+    } else {
+      const res = craftRGBA(prep, asset, st, phase);
+      rgba = res.lit;
+      craftLitCanvas.width = w; craftLitCanvas.height = h;
+      craftLitCanvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(craftLitCanvas, 0, 0);
+      if (res.smoke) {
+        craftSmokeCanvas.width = w; craftSmokeCanvas.height = h;
+        craftSmokeCanvas.getContext('2d').putImageData(
+          new ImageData(res.smoke, w, h), 0, 0);
+        ctx.drawImage(craftSmokeCanvas, 0, 0);
+      }
+    }
+    currentAsset = asset;
+    currentPrepared = prep;
+    return { w: w, h: h, comp: prep.comp, rgba: rgba, craft: true };
+  }
+
+  function stopAnim() {
+    if (animRaf) { cancelAnimationFrame(animRaf); animRaf = 0; }
+  }
+  function animTick(now) {
+    animRaf = 0;
+    if (SHOT || !currentAsset || currentAsset.kind !== 'sprite' ||
+        currentAsset.sub !== 'craft' || view.normal || view.masks) return;
+    if (now - animLast < ANIM_MS) {
+      animRaf = requestAnimationFrame(animTick);
+      return;
+    }
+    animLast = now;
+    drawCraftFrame(currentAsset, view, (now * 0.001) % 1000);
+    animRaf = requestAnimationFrame(animTick);
+  }
+  function startAnim() {
+    stopAnim();
+    if (!SHOT) animRaf = requestAnimationFrame(animTick);
+  }
+
+  function drawPlaceholder(st) {
+    const cv = $('view');
+    cv.width = 480; cv.height = 340;
+    cv.style.width = '480px'; cv.style.height = '340px';
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0e131a';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.strokeStyle = '#1d2632';
+    for (let x = 0; x < cv.width; x += 24) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cv.height); ctx.stroke();
+    }
+    for (let y = 0; y < cv.height; y += 24) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cv.width, y); ctx.stroke();
+    }
+    ctx.fillStyle = '#e9a14a';
+    ctx.font = '700 26px Consolas, monospace';
+    ctx.fillText('Farmstead', 28, 52);
+    ctx.fillStyle = '#8a99aa';
+    ctx.font = '14px Consolas, monospace';
+    ctx.fillText('Platzhalter · POC folgt', 28, 82);
+    ctx.fillStyle = '#dce6f2';
+    ctx.font = '12px Consolas, monospace';
+    ctx.fillText('Zeit ' + st.time.toFixed(2) + ' h · Tag ' + st.doy +
+      ' · Palette ' + st.palette + (st.snow ? ' · Schnee' : ''), 28, 116);
+    currentPrepared = null;
+    const data = ctx.getImageData(0, 0, cv.width, cv.height).data;
+    return { w: cv.width, h: cv.height, rgba: data, comp: null,
+      placeholder: true };
+  }
+
+  function ensureIframe() {
+    if (iframe) return iframe;
+    const box = $('embed');
+    iframe = document.createElement('iframe');
+    iframe.setAttribute('loading', 'eager');
+    box.appendChild(iframe);
+    return iframe;
+  }
+  function embedSrc(asset, st) {
+    const t = st.time.toFixed(2);
+    const snow = st.snow ? 1 : 0;
+    if (asset.id === 'terrain_relief') {
+      return 'terrain/index.html?still=1&relief=1&winter=' + snow +
+        '&time=' + t + '&doy=' + st.doy;
+    }
+    if (asset.id === 'terrain_height') {
+      return 'terrain/index.html?still=1&relief=1&height=1&winter=' + snow +
+        '&time=' + t + '&doy=' + st.doy;
+    }
+    if (asset.id === 'chunks_plan') {
+      return 'chunks/index.html?seed=' + st.seed +
+        '&water=river&chunks=1&ports=1&pois=1';
+    }
+    if (asset.id === 'city_iso') return 'city/index.html?view=iso&seed=' + st.seed;
+    return 'city/index.html?view=top&seed=' + st.seed;
+  }
+  function drawEmbed(asset, st) {
+    $('frame').style.display = 'none';
+    const box = $('embed');
+    box.style.display = 'block';
+    const f = ensureIframe();
+    const src = embedSrc(asset, st);
+    if (f.getAttribute('src') !== src) f.setAttribute('src', src);
+    currentPrepared = null;
+    return { embed: true, src: src };
+  }
+  function showCanvas() {
+    $('embed').style.display = 'none';
+    $('frame').style.display = 'inline-block';
+    if (iframe) iframe.setAttribute('src', 'about:blank');
+  }
+
+  function metricLines(asset, st, info) {
+    const c = CATS.find((x) => x.id === asset.cat);
+    $('title').textContent = (c ? c.name : asset.cat) + ' · ' + asset.label;
+    if (info.embed) {
+      return 'Quelle ' + info.src + '\nZeit ' + st.time.toFixed(2) +
+        ' h · Tag ' + st.doy + (st.snow ? ' · Schnee' : '');
+    }
+    if (info.placeholder) {
+      return 'Platzhalter · ' + info.w + '×' + info.h + ' px\n' +
+        'Zeit ' + st.time.toFixed(2) + ' h · Tag ' + st.doy +
+        ' · Palette ' + st.palette + (st.snow ? ' · Schnee' : '');
+    }
+    const comp = info.comp;
+    const mode = st.normal ? 'Normal' : (st.masks ? 'Maske' :
+      (asset.sub === 'craft' ? 'Craft-FX · animiert' : 'Face-Licht'));
+    return comp.width + '×' + comp.height + ' px · ' + mode +
+      ' · Palette ' + st.palette + (st.snow ? ' · Schnee' : '') +
+      ' · Rot ' + st.rot + '\nZeit ' + st.time.toFixed(2) + ' h · Tag ' +
+      st.doy + ' · Hash ' + HK.hashBytes(comp.index.data);
+  }
+  function statsLines() {
+    const counts = CATS.map((c) => c.name + ' ' + catAssets(c.id).length);
+    return counts.join(' · ') + '\nGesamt ' + CATALOG.length + ' Assets' +
+      ' · Cache ' + litCache.size + '/' + MAX_LIT;
+  }
+
+  function render() {
+    let asset = findAsset(view.cat, view.asset);
+    if (!asset) asset = defaultAssetFor(view.cat);
+    if (!asset) return;
+    view.asset = asset.id;
+    let info;
+    if (asset.kind === 'embed') {
+      stopAnim();
+      info = drawEmbed(asset, view);
+    } else {
+      showCanvas();
+      if (asset.kind === 'placeholder') {
+        stopAnim();
+        info = drawPlaceholder(view);
+      } else if (view.normal || view.masks) {
+        stopAnim();
+        const prep = prepare(asset, view);
+        const rgba = view.normal ? normalFor(prep, asset) : maskFor(prep, asset);
+        const entry = { w: prep.w, h: prep.h, rgba: rgba,
+          canvas: makeCanvas(rgba, prep.w, prep.h) };
+        drawEntry(entry, view.zoom);
+        currentAsset = asset;
+        currentPrepared = prep;
+        info = { w: prep.w, h: prep.h, comp: prep.comp, rgba: rgba };
+      } else if (asset.sub === 'craft') {
+        const ph = SHOT ? FIXED_PHASE : ((performance.now() * 0.001) % 1000);
+        info = drawCraftFrame(asset, view, ph);
+        startAnim();
+      } else {
+        stopAnim();
+        const prep = prepare(asset, view);
+        const entry = staticEntry(prep, asset, view);
+        drawEntry(entry, view.zoom);
+        currentAsset = asset;
+        currentPrepared = prep;
+        info = { w: prep.w, h: prep.h, comp: prep.comp, rgba: entry.rgba };
+      }
+    }
+    $('metrics').textContent = metricLines(asset, view, info);
+    $('stats').textContent = statsLines();
+  }
+
+  function fillCategories() {
+    const sel = $('cat');
+    sel.innerHTML = '';
+    for (const c of CATS) {
+      const o = document.createElement('option');
+      o.value = c.id;
+      o.textContent = c.name + ' (' + catAssets(c.id).length + ')';
+      sel.appendChild(o);
+    }
+    sel.value = view.cat;
+  }
+  function fillAssets() {
+    const sel = $('asset');
+    sel.innerHTML = '';
+    const list = catAssets(view.cat);
+    for (const a of list) {
+      const o = document.createElement('option');
+      o.value = a.id;
+      o.textContent = a.label;
+      sel.appendChild(o);
+    }
+    if (!findAsset(view.cat, view.asset)) {
+      const d = defaultAssetFor(view.cat);
+      view.asset = d ? d.id : '';
+    }
+    sel.value = view.asset;
+  }
+  function fillPalettes() {
+    const sel = $('palette');
+    sel.innerHTML = '';
+    for (const p of HK.palettes.list()) {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.id + ' · ' + p.name;
+      sel.appendChild(o);
+    }
+    sel.value = view.palette;
+  }
+  function syncControls() {
+    $('cat').value = view.cat;
+    fillAssets();
+    $('rot').value = String(view.rot);
+    $('palette').value = view.palette;
+    $('zoom').value = String(view.zoom);
+    $('time').value = String(view.time);
+    $('doy').value = String(view.doy);
+    $('normal').checked = view.normal;
+    $('snow').checked = view.snow;
+    $('masks').checked = view.masks;
+    $('timeOut').textContent = view.time.toFixed(1) + ' h';
+    $('doyOut').textContent = 'Tag ' + view.doy;
+  }
+  function writeURL() {
+    const u = new URLSearchParams();
+    u.set('cat', view.cat);
+    u.set('asset', view.asset);
+    u.set('rot', String(view.rot));
+    u.set('time', String(view.time));
+    u.set('doy', String(view.doy));
+    u.set('palette', view.palette);
+    u.set('zoom', String(view.zoom));
+    if (view.snow) u.set('snow', '1');
+    if (view.normal) u.set('normal', '1');
+    if (view.masks) u.set('masks', '1');
+    try {
+      history.replaceState(null, '', location.pathname + '?' + u.toString());
+    } catch (e) {}
+  }
+  function commit() {
+    syncControls();
+    render();
+    writeURL();
+  }
+
+  function isWindowPixel(prep, asset, i) {
+    if (asset.sub === 'church') {
+      const id = prep.ids[i];
+      return id === 2 || id === 14;
+    }
+    const em = prep.comp.emissive;
+    return !!(em && em[i]);
+  }
+  function hashRGBA(rgba) { return HK.hashBytes(rgba); }
+  function windowGlowAdded(asset, st) {
+    const prep = prepare(asset, st, true);
+    const base = baseRender(prep, asset, st);
+    const fx = effectRGBA(prep, asset, st, 0);
+    let sum = 0;
+    for (let i = 0; i < prep.ids.length; i++) {
+      if (!isWindowPixel(prep, asset, i)) continue;
+      const o = i * 4;
+      sum += Math.max(0, fx[o] - base[o]) +
+        Math.max(0, fx[o + 1] - base[o + 1]) +
+        Math.max(0, fx[o + 2] - base[o + 2]);
+    }
+    return sum;
+  }
+  function runSelftest() {
+    const out = [];
+    let ok = true;
+    const add = (name, pass, detail) => {
+      if (!pass) ok = false;
+      out.push((pass ? 'PASS ' : 'FAIL ') + name +
+        (detail == null || detail === '' ? '' : ' :: ' + detail));
+    };
+    let total = 0;
+    let catalogOk = true;
+    const seen = new Set();
+    for (const c of CATS) {
+      const list = catAssets(c.id);
+      total += list.length;
+      add('Katalog ' + c.name + ' (' + list.length + ')', list.length > 0);
+      for (const a of list) {
+        if (seen.has(a.cat + '|' + a.id)) catalogOk = false;
+        seen.add(a.cat + '|' + a.id);
+      }
+    }
+    add('Katalog eindeutig', catalogOk, total + ' Eintraege');
+
+    let sprites = 0;
+    let rendered = 0;
+    const failed = [];
+    for (const a of CATALOG) {
+      if (a.kind !== 'sprite') continue;
+      sprites++;
+      try {
+        const st = Object.assign({}, view, { rot: 0, time: DAY_TIME,
+          doy: 172, snow: false, normal: false, masks: false,
+          palette: 'p01', asset: a.id, cat: a.cat });
+        const prep = prepare(a, st, true);
+        const rgba = baseRender(prep, a, st);
+        let n = 0;
+        for (let i = 3; i < rgba.length; i += 4) if (rgba[i]) n++;
+        if (n > 0 && prep.comp.metrics && prep.comp.metrics.painted > 0) {
+          rendered++;
+        } else {
+          failed.push(a.cat + ':' + a.id);
+        }
+      } catch (e) {
+        failed.push(a.cat + ':' + a.id + ':' + (e && e.message));
+      }
+    }
+    add('Jedes Sprite-Asset rendert per Face (' + rendered + '/' + sprites + ')',
+      failed.length === 0, failed.slice(0, 6).join(' | '));
+
+    let embeds = 0;
+    let embedOk = true;
+    for (const a of CATALOG) {
+      if (a.kind !== 'embed') continue;
+      embeds++;
+      const src = embedSrc(a, view);
+      if (!src || src.indexOf('.html') < 0) embedOk = false;
+    }
+    add('Terrain/City/Chunks Quellen (' + embeds + ')', embeds >= 3 && embedOk);
+
+    const probes = [
+      ['house', 'l'], ['farmstead', 'farm_L'], ['props', 'tree_oak'],
+      ['church', 'church_cathedral'], ['castle', 'keep'],
+      ['town', 'town_hall'], ['craft', 'smithy'], ['nature', 'horse']
+    ];
+    for (const pair of probes) {
+      const a = findAsset(pair[0], pair[1]);
+      if (!a) { add('Probe ' + pair.join('/'), false, 'fehlt'); continue; }
+      try {
+        const base = Object.assign({}, view, { rot: 0, doy: 172,
+          palette: 'p01', normal: false, masks: false, snow: false,
+          asset: a.id, cat: a.cat });
+        const dayPrep = prepare(a, Object.assign({}, base, { time: DAY_TIME }), true);
+        const day = effectRGBA(dayPrep, a,
+          Object.assign({}, base, { time: DAY_TIME }), 0);
+        const nightPrep = prepare(a, Object.assign({}, base, { time: NIGHT_TIME }), true);
+        const night = effectRGBA(nightPrep, a,
+          Object.assign({}, base, { time: NIGHT_TIME }), 0);
+        const normalPrep = prepare(a, Object.assign({}, base, { time: DAY_TIME }), true);
+        const normal = normalFor(normalPrep, a);
+        const snowPrep = prepare(a, Object.assign({}, base, { time: DAY_TIME }), true);
+        const snow = effectRGBA(snowPrep, a,
+          Object.assign({}, base, { time: DAY_TIME, snow: true }), 0);
+        const againPrep = prepare(a, Object.assign({}, base, { time: DAY_TIME }), true);
+        const again = effectRGBA(againPrep, a,
+          Object.assign({}, base, { time: DAY_TIME }), 0);
+        add(pair[0] + ' Tag/Nacht ' + pair[1],
+          hashRGBA(day) !== hashRGBA(night),
+          hashRGBA(day) + '/' + hashRGBA(night));
+        add(pair[0] + ' Normal ' + pair[1],
+          hashRGBA(normal) !== hashRGBA(day), hashRGBA(normal));
+        add(pair[0] + ' Schnee ' + pair[1],
+          hashRGBA(snow) !== hashRGBA(day), hashRGBA(snow));
+        add(pair[0] + ' Determinismus ' + pair[1],
+          HK.hashBytes(dayPrep.comp.index.data) ===
+            HK.hashBytes(againPrep.comp.index.data) &&
+            hashRGBA(day) === hashRGBA(again),
+          HK.hashBytes(dayPrep.comp.index.data));
+      } catch (e) {
+        add('Probe ' + pair.join('/'), false, e && e.message);
+      }
+    }
+
+    const glowProbes = [
+      ['house', 'l'], ['house', 'farm2:farmhouse_s'],
+      ['church', 'church_cathedral'], ['town', 'town_hall']
+    ];
+    for (const pair of glowProbes) {
+      const a = findAsset(pair[0], pair[1]);
+      if (!a) { add('Fenster ' + pair.join('/'), false, 'fehlt'); continue; }
+      try {
+        const st = Object.assign({}, view, { rot: 0, doy: 172,
+          palette: 'p01', normal: false, masks: false, snow: false,
+          asset: a.id, cat: a.cat });
+        const day = windowGlowAdded(a, Object.assign({}, st, { time: DAY_TIME }));
+        const night = windowGlowAdded(a,
+          Object.assign({}, st, { time: NIGHT_TIME }));
+        add('Fensterlicht Nacht>Tag ' + pair[1], night > day,
+          Math.round(day) + '->' + Math.round(night));
+      } catch (e) {
+        add('Fenster ' + pair.join('/'), false, e && e.message);
+      }
+    }
+    const farmNight = 0.4 + 0.6 * HK.ephem.sunFor(NIGHT_TIME, 172).twi;
+    const farmDay = 0.4 + 0.6 * HK.ephem.sunFor(DAY_TIME, 172).twi;
+    add('Fensterlicht Farmstead', farmNight < 0.8 && farmDay >= 0.8,
+      farmDay.toFixed(2) + '->' + farmNight.toFixed(2));
+    const houseWin = winFactor(NIGHT_TIME, 172, 1, 'l') >
+      winFactor(DAY_TIME, 172, 1, 'l');
+    const townLampNight = 1 - HK.ephem.sunFor(NIGHT_TIME, 172).twi;
+    const townLampDay = 1 - HK.ephem.sunFor(DAY_TIME, 172).twi;
+    add('Quell-Intensitaet Fenster', houseWin && townLampNight > townLampDay,
+      windowGlowSpec());
+
+    try {
+      const a = findAsset('craft', 'smithy');
+      const st = Object.assign({}, view, { rot: 0, time: NIGHT_TIME,
+        doy: 172, palette: 'p01', snow: false, normal: false, masks: false,
+        asset: a.id, cat: a.cat });
+      const prep = prepare(a, st, true);
+      const lut = getLut('craft', st.palette);
+      let fx = null;
+      if (HK.craftiso.fxFor) fx = HK.craftiso.fxFor('smithy');
+      const optsA = { time: st.time, doy: st.doy, snow: false,
+        phase: 0.2, seed: 1 };
+      const optsB = { time: st.time, doy: st.doy, snow: false,
+        phase: 1.4, seed: 1 };
+      if (fx) { optsA.fx = fx; optsB.fx = fx; }
+      const a1 = HK.craftiso.lightRGBA(prep.comp, lut, optsA);
+      const a2 = HK.craftiso.lightRGBA(prep.comp, lut, optsB);
+      let firePx = 0, diff = 0;
+      for (let i = 0; i < prep.comp.emissive.length; i++) {
+        if (prep.comp.emissive[i] !== 2) continue;
+        firePx++;
+        const o = i * 4;
+        if (a1[o] !== a2[o] || a1[o + 1] !== a2[o + 1] ||
+            a1[o + 2] !== a2[o + 2]) diff++;
+      }
+      add('Craft Feuer-Pixel', firePx > 0, firePx + ' px');
+      add('Craft Animation Feuer', diff > 0, diff + ' px wechseln');
+      const smokeA = HK.craftiso.smokeRGBA(prep.comp, optsA);
+      const smokeB = HK.craftiso.smokeRGBA(prep.comp, optsB);
+      add('Craft Animation Rauch', hashRGBA(smokeA) !== hashRGBA(smokeB),
+        hashRGBA(smokeA) + '/' + hashRGBA(smokeB));
+    } catch (e) {
+      add('Craft Animation', false, e && e.message);
+    }
+
+    const banner = $('banner');
+    banner.textContent = ok ? 'VIEWER_OK' : 'VIEWER_FAILED';
+    banner.className = ok ? 'ok' : 'bad';
+    $('selftest').textContent = out.join('\n') + '\n' +
+      (ok ? 'VIEWER_OK' : 'VIEWER_FAILED');
+    window.VIEWER_SELFTEST = out.join('\n');
+    window.VIEWER_OK = ok;
+    return ok;
+  }
+  function windowGlowSpec() {
+    const n = winFactor(NIGHT_TIME, 172, 1, 'l');
+    const d = winFactor(DAY_TIME, 172, 1, 'l');
+    return d.toFixed(2) + '->' + n.toFixed(2);
+  }
+
+  function bind() {
+    $('cat').addEventListener('change', (e) => {
+      view.cat = e.target.value;
+      const d = defaultAssetFor(view.cat);
+      view.asset = d ? d.id : '';
+      commit();
+    });
+    $('asset').addEventListener('change', (e) => {
+      view.asset = e.target.value;
+      commit();
+    });
+    $('rot').addEventListener('change', (e) => {
+      view.rot = parseInt(e.target.value, 10) || 0;
+      commit();
+    });
+    $('palette').addEventListener('change', (e) => {
+      view.palette = e.target.value;
+      commit();
+    });
+    $('zoom').addEventListener('change', (e) => {
+      view.zoom = parseInt(e.target.value, 10) || 1;
+      commit();
+    });
+    $('time').addEventListener('input', (e) => {
+      view.time = clamp(parseFloat(e.target.value) || 0, 0, 24);
+      commit();
+    });
+    $('doy').addEventListener('input', (e) => {
+      view.doy = Math.round(clamp(parseInt(e.target.value, 10) || 172, 1, 365));
+      commit();
+    });
+    $('normal').addEventListener('change', (e) => {
+      view.normal = e.target.checked;
+      commit();
+    });
+    $('snow').addEventListener('change', (e) => {
+      view.snow = e.target.checked;
+      commit();
+    });
+    $('masks').addEventListener('change', (e) => {
+      view.masks = e.target.checked;
+      commit();
+    });
+    $('test').addEventListener('click', () => {
+      runSelftest();
+      syncControls();
+      render();
+    });
+  }
+
+  buildCatalog();
+  fillCategories();
+  fillPalettes();
+  syncControls();
+  bind();
+  render();
+  if (SHOT) {
+    document.body.classList.add('shot');
+  } else {
+    setTimeout(() => { runSelftest(); }, 40);
+  }
+})();
+</script>
+</body>
+</html>

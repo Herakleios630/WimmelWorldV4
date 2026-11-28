@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "id": "valley",
+  "width": 48,
+  "height": 36,
+  "settlements": [
+    { "id": "north", "center": [12, 10] },
+    { "id": "south", "center": [34, 26] }
+  ],
+  "buildings": [
+    {
+      "id": "north_house_a",
+      "settlement_id": "north",
+      "kind": "house",
+      "tile": [10, 8],
+      "size": [2, 2]
+    },
+    {
+      "id": "north_house_b",
+      "settlement_id": "north",
+      "kind": "house",
+      "tile": [14, 8],
+      "size": [2, 2]
+    },
+    {
+      "id": "north_granary",
+      "settlement_id": "north",
+      "kind": "granary",
+      "tile": [11, 12],
+      "size": [3, 2]
+    },
+    {
+      "id": "south_house_a",
+      "settlement_id": "south",
+      "kind": "house",
+      "tile": [32, 24],
+      "size": [2, 2]
+    },
+    {
+      "id": "south_house_b",
+      "settlement_id": "south",
+      "kind": "house",
+      "tile": [36, 24],
+      "size": [2, 2]
+    },
+    {
+      "id": "south_timber_yard",
+      "settlement_id": "south",
+      "kind": "timber_yard",
+      "tile": [33, 28],
+      "size": [3, 2]
+    }
+  ],
+  "resources": [
+    { "id": "north_oak", "kind": "tree", "tile": [8, 6], "amount": 12 },
+    { "id": "north_pine", "kind": "tree", "tile": [16, 6], "amount": 9 },
+    { "id": "south_oak", "kind": "tree", "tile": [37, 30], "amount": 14 },
+    { "id": "south_quarry", "kind": "stone", "tile": [31, 30], "amount": 8 },
+    { "id": "valley_stone", "kind": "stone", "tile": [24, 18], "amount": 5 }
+  ],
+  "roads": [
+    {
+      "id": "north_south_road",
+      "kind": "road",
+      "from": [12, 10],
+      "to": [34, 26]
+    },
+    { "id": "north_lane", "kind": "path", "from": [12, 10], "to": [17, 10] },
+    { "id": "south_lane", "kind": "path", "from": [34, 26], "to": [39, 26] }
+  ],
+  "blocked": [
+    [22, 10],
+    [23, 10],
+    [22, 11],
+    [23, 11],
+    [4, 20],
+    [5, 20],
+    [4, 21],
+    [5, 21]
+  ]
+}

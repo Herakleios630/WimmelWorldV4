@@ -1,0 +1,270 @@
+﻿<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hauskit POC - Index-Bilder</title>
+<style>
+  :root {
+    --bg: #111317; --panel: #171b21; --panel2: #1d222a; --line: #2b323c;
+    --text: #d8dee5; --muted: #8d99a6; --accent: #e0aa4a; --accent2: #8fc7d8;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 13px/1.35 "Segoe UI", system-ui, sans-serif; overflow: hidden;
+  }
+  button, select, input { font: inherit; color: inherit; }
+  button, select, input[type=number] {
+    background: #222831; border: 1px solid #39424f; border-radius: 4px;
+    padding: 4px 6px; outline: none;
+  }
+  button { cursor: pointer; }
+  button:hover, select:hover { border-color: #556272; }
+  #app { display: flex; height: 100vh; }
+  .side {
+    width: 322px; flex: 0 0 322px; height: 100vh; overflow-y: auto;
+    background: var(--panel); border-right: 1px solid var(--line); padding: 14px 14px 24px;
+  }
+  .side h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: .02em; }
+  .side h1 span { color: var(--accent); font-weight: 500; }
+  .side .sub { margin: 2px 0 14px; color: var(--muted); font-size: 11px; }
+  .group { margin-bottom: 11px; }
+  .group > label, .group > .lbl {
+    display: block; margin-bottom: 4px; color: var(--muted);
+    font-size: 10px; text-transform: uppercase; letter-spacing: .09em;
+  }
+  .group select, .group input[type=number] { width: 100%; }
+  .row { display: flex; gap: 6px; }
+  .row > * { min-width: 0; }
+  .row input[type=number] { flex: 1; }
+  .row button { flex: 0 0 auto; }
+  .seg { display: flex; gap: 3px; flex-wrap: wrap; }
+  .seg button {
+    flex: 1 1 auto; padding: 5px 4px; background: #222831; border: 1px solid #39424f;
+    color: #aeb8c3; font-size: 11px; white-space: nowrap;
+  }
+  .seg button small { display: block; font-size: 9px; color: #788491; }
+  .seg button.active { background: var(--accent); border-color: var(--accent); color: #211a0c; font-weight: 700; }
+  .seg button.active small { color: #4b3a19; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; }
+  .check { display: flex; align-items: center; gap: 5px; color: #b7c1cb; font-size: 11px; }
+  .check input { accent-color: var(--accent); }
+  details { border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; margin-top: 8px; background: #151920; }
+  details > summary { cursor: pointer; color: #c8d0d8; font-size: 11px; }
+  #rampEditor { margin-top: 7px; }
+  .bandRow { display: flex; align-items: center; gap: 2px; margin-bottom: 3px; }
+  .bandRow > span { width: 78px; flex: 0 0 78px; font-size: 9px; color: #8d99a6; }
+  .bandRow input[type=color] {
+    width: 18px; height: 16px; padding: 0; border: 1px solid #303844;
+    border-radius: 2px; background: none; cursor: pointer;
+  }
+  #resetRamps { margin-top: 6px; width: 100%; font-size: 11px; }
+  .hint { margin-top: 10px; color: #6f7b88; font-size: 10px; line-height: 1.45; }
+  .hint a { color: var(--accent2); }
+  .stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .toolbar {
+    height: 44px; flex: 0 0 44px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; border-bottom: 1px solid var(--line); background: #14181e;
+  }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button { background: transparent; border: 1px solid transparent; color: #93a0ad; padding: 5px 10px; }
+  .tabs button.active { background: #242b35; border-color: #3a4552; color: #eef3f8; }
+  #status { color: #8d99a6; font: 11px ui-monospace, Consolas, monospace; }
+  .canvasWrap {
+    flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+    overflow: auto; padding: 12px;
+    background: radial-gradient(ellipse at 50% 35%, #1b2028 0%, #0d0f13 72%);
+  }
+  #view { image-rendering: pixelated; box-shadow: 0 8px 30px rgba(0,0,0,.55); flex: 0 0 auto; }
+  .metrics {
+    flex: 0 0 auto; max-height: 132px; overflow: auto; padding: 7px 12px;
+    border-top: 1px solid var(--line); background: #151920;
+    color: #aab5c0; font: 11px/1.55 ui-monospace, Consolas, monospace;
+  }
+  .metrics b { color: #d7dee6; font-weight: 600; }
+  .metrics .bands { color: #8fc7d8; }
+  .exportbar {
+    flex: 0 0 auto; display: flex; gap: 7px; align-items: center;
+    padding: 7px 12px; border-top: 1px solid var(--line); background: #14181e;
+  }
+  .exportbar button { font-size: 11px; }
+  .exportbar .spacer { flex: 1; }
+  .exportbar .note { color: #6f7b88; font-size: 10px; }
+  #jsonbox { flex: 0 0 auto; max-height: 150px; overflow: auto; margin: 0; border-top: 1px solid var(--line); border-radius: 0; border-left: 0; border-right: 0; }
+  #jsonPreview { margin: 4px 0 0; color: #93a7b8; font: 10px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+  .hidden { display: none !important; }
+  #toast {
+    position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 12px);
+    background: #26303b; border: 1px solid #465566; color: #e6edf4;
+    padding: 7px 14px; border-radius: 5px; font-size: 12px; opacity: 0;
+    pointer-events: none; transition: opacity .15s, transform .15s; z-index: 20;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #selftest { display: none; margin: 0; padding: 18px 22px; white-space: pre-wrap; background: #0b0d10; color: #c9d6e2; font: 12px/1.5 ui-monospace, Consolas, monospace; }
+  body.selftest #app { display: none; }
+  body.selftest #selftest { display: block; min-height: 100vh; }
+</style>
+</head>
+<body>
+<pre id="selftest"></pre>
+<div id="app">
+  <aside class="side">
+    <h1>Hauskit <span>POC</span></h1>
+    <p class="sub">Index-Bilder &rarr; Palette-LUT &middot; file://, keine Abhängigkeiten</p>
+
+    <div class="group">
+      <span class="lbl">Größe (w&times;d)</span>
+      <div class="seg" id="sizeSeg">
+        <button data-size="S">S <small>4&times;4</small></button>
+        <button data-size="M">M <small>5&times;5</small></button>
+        <button data-size="L">L <small>6&times;6</small></button>
+      </div>
+    </div>
+
+    <div class="group">
+      <label for="styleSel">Bauweise</label>
+      <select id="styleSel">
+        <option value="wood">Holz</option>
+        <option value="stone">Stein</option>
+        <option value="mixed">Gemischt</option>
+        <option value="fachwerk">Fachwerk</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label for="frontSel">Frontvariante (Süd)</label>
+      <select id="frontSel">
+        <option value="1">1 &middot; schlicht (Tür links)</option>
+        <option value="2">2 &middot; Markise (Tür mittig)</option>
+        <option value="3">3 &middot; Ladenschild (Tür rechts)</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label for="roofSel">Dachform</label>
+      <select id="roofSel">
+        <option value="gable_h">Sattel H (First parallel x)</option>
+        <option value="gable_v">Sattel V (First parallel y)</option>
+        <option value="hip">Walm</option>
+        <option value="half_hip">Krüppelwalm</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label for="storeysSel">Geschosse</label>
+      <select id="storeysSel">
+        <option value="1">1 Geschoss (Wand 18 px)</option>
+        <option value="2">2 Geschosse (Wand 36 px)</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label for="paletteSel">Palette</label>
+      <select id="paletteSel"></select>
+    </div>
+
+    <div class="group">
+      <label for="seedInput">Seed</label>
+      <div class="row">
+        <input id="seedInput" type="number" min="0" max="999999999" step="1">
+        <button id="randomSeed" title="Zufälliger Seed">Würfeln</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <label for="bgSel">Hintergrund</label>
+      <select id="bgSel">
+        <option value="checker">Schachbrett (transparent)</option>
+        <option value="grass">Gras (hinter dem Sprite)</option>
+        <option value="street">Straße (hinter dem Sprite)</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <label for="zoomSel">Zoom</label>
+      <select id="zoomSel">
+        <option value="1">1&times;</option>
+        <option value="2">2&times;</option>
+        <option value="3">3&times;</option>
+        <option value="4">4&times;</option>
+        <option value="6">6&times;</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <span class="lbl">Ansicht (Orientierung)</span>
+      <div class="seg" id="dirSeg">
+        <button data-dir="south" title="Süd">S</button>
+        <button data-dir="east" title="Ost">O</button>
+        <button data-dir="west" title="West">W</button>
+        <button data-dir="north" title="Nord">N</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <span class="lbl">Layer</span>
+      <div class="checks">
+        <label class="check"><input id="layerWall" type="checkbox"> Wand</label>
+        <label class="check"><input id="layerRoof" type="checkbox"> Dach</label>
+        <label class="check"><input id="layerTrim" type="checkbox"> Details</label>
+        <label class="check"><input id="layerShadow" type="checkbox"> Schatten</label>
+        <label class="check"><input id="layerAnchor" type="checkbox"> Anker</label>
+        <label class="check"><input id="layerOverlay" type="checkbox"> Overlay</label>
+      </div>
+    </div>
+
+    <details>
+      <summary>Palette bearbeiten (8 Farbfelder je Band, Kontur 7)</summary>
+      <div id="rampEditor"></div>
+      <button id="resetRamps">Rampen zurücksetzen</button>
+    </details>
+
+    <div class="hint">
+      Draufsicht: Footprint w&times;d Kacheln (16 px), Wandband 18 px je Geschoss,
+      Dachflaeche d Kacheln tief. Der geworfene Schatten ist das Footprint-Rechteck
+      (+6/+6, a=56/255) und nicht im Indexbild. Gras/Strasse liegen nur hinter dem
+      Sprite; das Schachbrett zeigt die Transparenz.<br>
+      Zustand vollständig in der URL &middot; Overlay via <code>?overlay=1</code>
+      &middot; <a href="?selftest=1">Selbsttest</a>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="toolbar">
+      <div class="tabs" id="tabs">
+        <button data-view="element">Element</button>
+        <button data-view="palettegrid">Palettengrid</button>
+        <button data-view="variantgrid">Variantengrid</button>
+      </div>
+      <div id="status">bereit</div>
+    </div>
+    <div class="canvasWrap" id="canvasWrap">
+      <canvas id="view" width="320" height="320"></canvas>
+    </div>
+    <div class="metrics" id="metrics"></div>
+    <div class="exportbar" id="exportbar">
+      <button id="btnPng">Index-PNG</button>
+      <button id="btnJson">JSON-Eintrag</button>
+      <button id="btnLink">Link kopieren</button>
+      <span class="spacer"></span>
+      <span class="note">Einzelhaus, kein Atlas-Packer</span>
+    </div>
+    <details id="jsonbox">
+      <summary>JSON-Eintrag (Vorschau)</summary>
+      <pre id="jsonPreview"></pre>
+    </details>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script src="core.js"></script>
+<script src="palettes.js"></script>
+<script src="draw_wall.js"></script>
+<script src="draw_roof.js"></script>
+<script src="compose.js"></script>
+<script src="export.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

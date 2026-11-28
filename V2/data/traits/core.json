@@ -1,0 +1,26 @@
+[
+  {
+    "id": "steady_hand",
+    "display_name": "Steady Hand",
+    "modifiers": {
+      "work_quality": 1.15
+    },
+    "description": "Improves the quality of careful manual work."
+  },
+  {
+    "id": "quick_learner",
+    "display_name": "Quick Learner",
+    "modifiers": {
+      "learning_speed": 1.2
+    },
+    "description": "Picks up new routines a little faster."
+  },
+  {
+    "id": "calm_under_pressure",
+    "display_name": "Calm Under Pressure",
+    "modifiers": {
+      "stress_resistance": 1.1
+    },
+    "description": "Keeps a steadier mood when a task becomes urgent."
+  }
+]

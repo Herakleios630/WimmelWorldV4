@@ -1,0 +1,125 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+M2 phase=build_start
+M2 phase=build_done ms=27977
+M2 phase=assign_done alive=10000 animals=300
+M2 phase=started tick=28800 animals=300
+M2 phase=warmup_done tick=28860
+M2 spike real_s=0.838909 step_ms=127.033 raw_ms=61.555 events=291 kinds={ &"animal_wander": 33, &"being": 256, &"animal_arrive": 2 }
+M2 spike real_s=0.968014 step_ms=169.02 raw_ms=129.105 events=667 kinds={ &"being": 625, &"animal_wander": 40, &"animal_arrive": 2 }
+M2 spike real_s=1.139182 step_ms=189.931 raw_ms=171.168 events=1194 kinds={ &"being": 1118, &"animal_wander": 76 }
+M2 spike real_s=1.33083 step_ms=229.288 raw_ms=191.648 events=1238 kinds={ &"being": 1171, &"animal_wander": 66, &"animal_arrive": 1 }
+M2 spike real_s=1.561147 step_ms=284.343 raw_ms=230.317 events=1627 kinds={ &"being": 1549, &"animal_wander": 76, &"animal_arrive": 2 }
+M2 spike real_s=1.846509 step_ms=311.699 raw_ms=285.362 events=1736 kinds={ &"being": 1666, &"animal_wander": 68, &"animal_arrive": 2 }
+M2 spike real_s=2.159271 step_ms=325.888 raw_ms=312.762 events=1766 kinds={ &"being": 1682, &"animal_wander": 82, &"animal_arrive": 2 }
+M2 spike real_s=2.486391 step_ms=198.367 raw_ms=327.12 events=1382 kinds={ &"being": 1305, &"animal_wander": 73, &"animal_arrive": 4 }
+M2 phase=heartbeat real_s=8.239868 tick=29440
+M2 phase=heartbeat real_s=12.244387 tick=29728
+M2 phase=heartbeat real_s=17.213914 tick=30086
+M2 phase=heartbeat real_s=20.337315 tick=30311
+M2 phase=heartbeat real_s=22.912714 tick=30497
+M2 phase=heartbeat real_s=25.453595 tick=30680
+M2 phase=heartbeat real_s=28.419279 tick=30893
+M2 window real_s=30.005941 sim_ticks=2147 expected=2160 progress_pct=99.3981481481482 clamped_us=175243 events_window=172784 step_max_us=325888 due=0
+M2 phase=heartbeat real_s=31.427345 tick=31110
+M2 phase=heartbeat real_s=34.283729 tick=31315
+M2 phase=heartbeat real_s=36.78776 tick=31496
+M2 phase=heartbeat real_s=39.398449 tick=31684
+M2 phase=heartbeat real_s=41.992344 tick=31870
+M2 phase=heartbeat real_s=44.886379 tick=32079
+M2 phase=heartbeat real_s=48.188168 tick=32316
+M2 phase=heartbeat real_s=51.088944 tick=32525
+M2 phase=heartbeat real_s=53.744769 tick=32717
+M2 phase=heartbeat real_s=56.522518 tick=32917
+M2 phase=heartbeat real_s=59.313554 tick=33117
+M2 window real_s=60.003068 sim_ticks=4307 expected=4320 progress_pct=99.6990740740741 clamped_us=175243 events_window=157075 step_max_us=69635 due=0
+M2 phase=heartbeat real_s=62.090856 tick=33317
+M2 phase=heartbeat real_s=64.654836 tick=33502
+M2 phase=heartbeat real_s=67.340976 tick=33695
+M2 phase=heartbeat real_s=70.006758 tick=33887
+M2 phase=heartbeat real_s=72.774972 tick=34087
+M2 phase=heartbeat real_s=75.726434 tick=34299
+M2 phase=heartbeat real_s=78.453178 tick=34496
+M2 phase=heartbeat real_s=81.142033 tick=34689
+M2 phase=heartbeat real_s=84.849927 tick=34956
+M2 phase=heartbeat real_s=87.619882 tick=35156
+M2 window real_s=90.003723 sim_ticks=6467 expected=6480 progress_pct=99.7993827160494 clamped_us=175243 events_window=157451 step_max_us=17670 due=0
+M2 phase=heartbeat real_s=90.420443 tick=35357
+M2 phase=heartbeat real_s=93.080024 tick=35549
+M2 phase=heartbeat real_s=95.96793 tick=35757
+M2 phase=heartbeat real_s=98.629327 tick=35948
+M2 phase=heartbeat real_s=101.602644 tick=36162
+M2 phase=heartbeat real_s=104.184348 tick=36348
+M2 phase=heartbeat real_s=106.81104 tick=36537
+M2 phase=heartbeat real_s=109.412096 tick=36725
+M2 phase=heartbeat real_s=112.132584 tick=36920
+M2 phase=heartbeat real_s=114.828516 tick=37115
+M2 phase=heartbeat real_s=117.617003 tick=37315
+M2 window real_s=120.001691 sim_ticks=8627 expected=8640 progress_pct=99.849537037037 clamped_us=175243 events_window=157271 step_max_us=69308 due=0
+M2 phase=heartbeat real_s=120.40878 tick=37516
+M2 phase=heartbeat real_s=123.079705 tick=37709
+M2 phase=heartbeat real_s=125.954052 tick=37916
+M2 phase=heartbeat real_s=129.131187 tick=38144
+M2 phase=heartbeat real_s=131.884603 tick=38343
+M2 phase=heartbeat real_s=135.065804 tick=38572
+M2 phase=heartbeat real_s=138.07514 tick=38788
+M2 phase=heartbeat real_s=141.381715 tick=39026
+M2 phase=heartbeat real_s=144.964478 tick=39284
+M2 phase=heartbeat real_s=148.412486 tick=39533
+M2 window real_s=150.0055 sim_ticks=10787 expected=10800 progress_pct=99.8796296296296 clamped_us=175243 events_window=157758 step_max_us=75065 due=0
+M2 phase=heartbeat real_s=151.633592 tick=39765
+M2 phase=heartbeat real_s=154.843911 tick=39996
+M2 phase=heartbeat real_s=158.120873 tick=40232
+M2 phase=heartbeat real_s=161.204522 tick=40454
+M2 phase=heartbeat real_s=164.155093 tick=40666
+M2 phase=heartbeat real_s=167.688711 tick=40920
+M2 phase=heartbeat real_s=170.729601 tick=41139
+M2 phase=heartbeat real_s=173.743316 tick=41356
+M2 phase=heartbeat real_s=176.815694 tick=41578
+M2 phase=heartbeat real_s=179.966712 tick=41804
+M2 window real_s=180.007297 sim_ticks=12947 expected=12960 progress_pct=99.8996913580247 clamped_us=175243 events_window=158034 step_max_us=24505 due=0
+M2 phase=heartbeat real_s=183.206958 tick=42038
+M2 phase=heartbeat real_s=186.369153 tick=42265
+M2 phase=heartbeat real_s=189.815624 tick=42514
+M2 phase=heartbeat real_s=194.232517 tick=42832
+M2 phase=heartbeat real_s=198.959367 tick=43172
+M2 phase=heartbeat real_s=202.717012 tick=43443
+M2 phase=heartbeat real_s=206.325274 tick=43702
+M2 spike real_s=209.346758 step_ms=662.436 raw_ms=15.358 events=2107 kinds={ &"being": 2105, &"animal_wander": 2 }
+M2 spike real_s=210.010291 step_ms=1508.946 raw_ms=663.533 events=6270 kinds={ &"being": 6208, &"animal_wander": 60, &"animal_arrive": 2 }
+M2 window real_s=210.010291 sim_ticks=15078 expected=15120 progress_pct=99.7222222222222 clamped_us=588776 events_window=163170 step_max_us=1508946 due=0
+M2 spike real_s=211.525376 step_ms=1598.479 raw_ms=1515.085 events=6085 kinds={ &"being": 6031, &"animal_wander": 51, &"animal_arrive": 3 }
+M2 spike real_s=213.125394 step_ms=1280.642 raw_ms=1600.018 events=4922 kinds={ &"being": 4863, &"animal_wander": 55, &"animal_arrive": 4 }
+M2 spike real_s=214.407137 step_ms=1134.535 raw_ms=1281.743 events=3744 kinds={ &"being": 3691, &"animal_wander": 50, &"animal_arrive": 3 }
+M2 spike real_s=215.542697 step_ms=885.272 raw_ms=1135.56 events=3111 kinds={ &"being": 3058, &"animal_wander": 51, &"animal_arrive": 2 }
+M2 spike real_s=216.429014 step_ms=854.099 raw_ms=886.317 events=2712 kinds={ &"being": 2656, &"animal_wander": 53, &"animal_arrive": 3 }
+M2 spike real_s=217.284098 step_ms=587.931 raw_ms=855.084 events=2454 kinds={ &"being": 2403, &"animal_wander": 48, &"animal_arrive": 3 }
+M2 spike real_s=217.873038 step_ms=497.567 raw_ms=588.94 events=2258 kinds={ &"being": 2201, &"animal_wander": 55, &"animal_arrive": 2 }
+M2 spike real_s=218.371729 step_ms=515.392 raw_ms=498.691 events=2336 kinds={ &"being": 2288, &"animal_wander": 46, &"animal_arrive": 2 }
+M2 spike real_s=218.888266 step_ms=466.856 raw_ms=516.537 events=2416 kinds={ &"being": 2359, &"animal_wander": 53, &"animal_arrive": 3, &"planner": 1 }
+M2 spike real_s=219.356237 step_ms=484.827 raw_ms=467.971 events=2399 kinds={ &"being": 2343, &"animal_wander": 55, &"animal_arrive": 1 }
+M2 phase=heartbeat real_s=227.197425 tick=44584
+M2 phase=heartbeat real_s=233.065133 tick=45006
+M2 phase=heartbeat real_s=236.638583 tick=45264
+M2 phase=heartbeat real_s=239.903407 tick=45499
+M2 window real_s=240.000625 sim_ticks=16646 expected=17280 progress_pct=96.3310185185185 clamped_us=8805075 events_window=141621 step_max_us=1598479 due=0
+M2 phase=heartbeat real_s=243.102727 tick=45729
+M2 phase=heartbeat real_s=246.318928 tick=45960
+M2 phase=heartbeat real_s=249.999294 tick=46225
+M2 phase=heartbeat real_s=253.973591 tick=46512
+M2 phase=heartbeat real_s=257.830613 tick=46789
+M2 phase=heartbeat real_s=260.675901 tick=46994
+M2 phase=heartbeat real_s=263.499137 tick=47197
+M2 phase=heartbeat real_s=266.916621 tick=47444
+M2 window real_s=270.008 sim_ticks=18806 expected=19440 progress_pct=96.738683127572 clamped_us=8805075 events_window=158270 step_max_us=74324 due=0
+M2 phase=heartbeat real_s=270.137429 tick=47675
+M2 phase=heartbeat real_s=273.413438 tick=47911
+M2 phase=heartbeat real_s=276.750035 tick=48152
+M2 phase=heartbeat real_s=280.000176 tick=48386
+M2 phase=heartbeat real_s=283.969402 tick=48671
+M2 phase=heartbeat real_s=287.181003 tick=48903
+M2 phase=heartbeat real_s=290.03649 tick=49108
+M2 phase=heartbeat real_s=292.968488 tick=49319
+M2 phase=heartbeat real_s=295.860164 tick=49527
+M2 phase=heartbeat real_s=299.231759 tick=49770
+M2 run speed=3 real_s=300.001645 sim_ticks=20965 expected_ticks=21600 progress_pct=97.0601851851852 backlog_ticks=635 events=1562626 max_events_advance=6270 iterations=52915 step_p50_us=3298 step_p95_us=12209 step_p99_us=14996 alive=10000 min_alive=10000 animals=300 min_animals=114 employed=10000 homeless=0 activity_work=9979 produced=6749 clamped_real_usec=8805075 last_step_end_usec=338161831 due_events=0 paused_seconds=0.0 event_usec_by_kind={  } system_usec={  } reason_usec={ &"arrival": 21326286, &"reevaluate": 56720632 } settle_profile={ "settle": 7854031, "wages": 1120209, "hunt": 517824, "slaughter": 391781, "resource_scan": 409099, "resource_scans": 777 } being_breakdown={ "desired": 26752646, "schedule": 16127983, "reevaluate": 44048312, "assign": 6043029, "sync": 4413734 } max_step_usec=1598479 max_step_at_s=211.525376 max_step_events=6085 fastpath_calls=0 max_step_kinds={ &"being": 6031, &"animal_wander": 51, &"animal_arrive": 3 } spike_count=42 path_calls=409083 path_usec=10684666 on_advance_usec=0 on_advance_by_system={  }

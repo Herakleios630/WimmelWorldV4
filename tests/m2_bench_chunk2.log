@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+BENCH_WINDOW profiling=true wall_us=15091987 steps=300 processed=50733 scheduled=50733 new_per_processed=1.0 heap_before=10125 heap_end=10125 heap_max=10125 stale_future=0 max_step_us=822846 max_step_tick=43921 max_step_events=2072 max_chunk_events=15974 max_chunk_start_tick=43920 spikes_100ms=18 schedule_us=160681 alloc_us=56363 insert_us=104318 pop_us=1278218 less=1263307 event_usec=10634458 on_advance_usec=3006173 stale_processed=0
+BENCH_WINDOW profiling=false wall_us=14541531 steps=300 processed=50733 scheduled=0 new_per_processed=0.0 heap_before=10125 heap_end=10125 heap_max=0 stale_future=0 max_step_us=794067 max_step_tick=43921 max_step_events=2072 max_chunk_events=15974 max_chunk_start_tick=43920 spikes_100ms=14 schedule_us=0 alloc_us=0 insert_us=0 pop_us=0 less=0 event_usec=0 on_advance_usec=0 stale_processed=0

@@ -1,0 +1,25 @@
+{
+  "id": "ork",
+  "name": "Ork",
+  "description": "Robuste Sporenwesen mit schneller Reifung und hoher Aggression.",
+  "adult_age_days": 2920,
+  "elder_age_days": 12775,
+  "max_age_days": 21900,
+  "reproduction": {
+    "mode": "spore",
+    "gestation_days": 0,
+    "daily_fertility": 0.06,
+    "birth_cooldown_days": 45,
+    "spore_cap": 18
+  },
+  "base_stats": {
+    "strength": 1.4,
+    "agility": 0.9,
+    "intelligence": 0.6,
+    "fertility": 1.2,
+    "lifespan": 0.8,
+    "aggression": 1.5,
+    "wanderlust": 0.7
+  },
+  "tags": ["mortal", "fungal", "spore", "social"]
+}

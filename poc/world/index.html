@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WimmelWorld · Welt Step 5 · Landschaft</title>
+<style>
+  :root { --bg:#0b0d10; --panel:#141820; --line:#26303c; --text:#dce6f2;
+    --muted:#8a99aa; --accent:#e9a14a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text);
+    font:12px/1.45 Consolas, "Cascadia Mono", monospace; }
+  body { display:flex; flex-direction:column; align-items:center; min-height:100vh; }
+  header { width:1028px; max-width:calc(100% - 24px); display:flex;
+    justify-content:space-between; align-items:flex-end; gap:16px;
+    padding:14px 2px 10px; }
+  h1 { margin:0; font-size:15px; letter-spacing:.04em; }
+  h1 span { color:var(--accent); }
+  .sub { margin:3px 0 0; color:var(--muted); font-size:11px; }
+  .controls { display:flex; align-items:flex-end; gap:10px; }
+  label { display:flex; flex-direction:column; gap:3px; color:var(--muted);
+    font-size:10px; }
+  input, select, button { background:#1d2530; color:var(--text);
+    border:1px solid var(--line); border-radius:3px; padding:5px 8px;
+    font:inherit; }
+  input { width:110px; }
+  button { cursor:pointer; color:var(--accent); }
+  button:hover { border-color:var(--accent); color:#fff; }
+  main { width:1028px; max-width:calc(100% - 24px); display:flex;
+    flex-direction:column; align-items:center; }
+  #load { width:1028px; max-width:calc(100% - 24px); display:flex;
+    align-items:center; gap:10px; padding:0 2px 8px; }
+  #loadbar { flex:1; height:6px; background:#1d2530; border:1px solid var(--line);
+    border-radius:3px; overflow:hidden; }
+  #loadfill { display:block; height:100%; width:0%; background:var(--accent);
+    transition:width .12s linear; }
+  #loadphase { color:var(--muted); font-size:10px; min-width:170px;
+    text-align:right; }
+  #stage { width:1028px; max-width:calc(100% - 24px); display:flex;
+    align-items:flex-start; justify-content:center; gap:14px; }
+  #stage.single { justify-content:center; }
+  #frame { border:1px solid var(--line); background:#000; line-height:0;
+    width:fit-content; max-width:100%; overflow:auto; flex:0 0 auto; }
+  canvas { display:block; background:#000; max-width:100%; height:auto; }
+  #previews { width:272px; flex:0 0 272px; display:flex; flex-direction:column;
+    gap:10px; }
+  #previews[hidden] { display:none; }
+  #previews figure { margin:0; background:var(--panel); border:1px solid var(--line);
+    padding:6px; }
+  #previews canvas { width:258px; max-width:100%; height:auto; cursor:crosshair; }
+  #previews figcaption { color:var(--muted); font-size:10px; margin-top:5px;
+    line-height:1.45; }
+  #previews figcaption b { color:var(--text); font-weight:normal;
+    letter-spacing:.03em; }
+  #previews figcaption span { color:var(--accent); }
+  #stats { color:var(--muted); font-size:11px; margin:8px 2px 16px;
+    width:1028px; max-width:calc(100% - 24px); }
+  body.shot #stats { margin-bottom:8px; }
+  body.shot #load { display:none; }
+  #legend { width:1028px; max-width:calc(100% - 24px); display:flex;
+    flex-wrap:wrap; align-items:center; gap:4px 12px; padding:6px 2px 2px;
+    color:var(--muted); font-size:10px; }
+  #legend[hidden] { display:none; }
+  .legend-title { color:var(--text); letter-spacing:.04em; }
+  .legend-gradient { display:inline-block; width:180px; height:10px;
+    border:1px solid var(--line); }
+  .legend-swatch { display:inline-flex; align-items:center; gap:4px; }
+  .legend-swatch i { display:inline-block; width:10px; height:10px;
+    border:1px solid #000; }
+  #panel { width:1028px; max-width:calc(100% - 24px); display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px 16px;
+    padding:6px 2px 12px; border-bottom:1px solid var(--line); }
+  #panel label { display:flex; flex-direction:column; gap:4px;
+    color:var(--muted); font-size:10px; }
+  #panel output { color:var(--text); float:right; font-size:10px; }
+  #panel input[type=range] { width:100%; accent-color:var(--accent); }
+  #panel select { width:100%; }
+  .aoi-nav { grid-column:span 2; display:flex; align-items:center; gap:6px;
+    color:var(--muted); font-size:10px; }
+  .aoi-nav button { min-width:30px; padding:4px 6px; }
+  body.shot #panel { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>WimmelWorld <span>Welt Step 6</span></h1>
+    <p class="sub">Modell B · Erosion · Seen · Klima/Biome · Bake-Cache</p>
+  </div>
+  <div class="controls">
+    <label>Seed<input id="seed" type="number" min="1" max="999999999" value="7"></label>
+    <label>Auflösung<select id="res">
+      <option value="512">512²</option>
+      <option value="1024" selected>1024²</option>
+    </select></label>
+    <label>Radius<input id="radius" type="number" min="1" max="4" step="1" placeholder="auto"></label>
+    <label>Ansicht<select id="viewmode">
+      <optgroup label="Terrain">
+        <option value="terrain" selected>Terrain + Flüsse</option>
+        <option value="lakes">Seen</option>
+        <option value="both">Maske + Nodes</option>
+        <option value="nodes">Nodes</option>
+        <option value="mask">Maske</option>
+      </optgroup>
+      <optgroup label="Klima/Biome">
+        <option value="temperature">Temperatur</option>
+        <option value="precipitation">Niederschlag</option>
+        <option value="moisture">Feuchte</option>
+        <option value="biome">Biome</option>
+        <option value="vegetation">Vegetation/Baumgrenze</option>
+      </optgroup>
+      <optgroup label="AOI">
+        <option value="aoi">AOI-Detail (1 m)</option>
+        <option value="chunk">Chunk-Inspektor (3×3)</option>
+      </optgroup>
+    </select></label>
+    <button id="regen">Neu</button>
+  </div>
+</header>
+<main>
+  <section id="panel">
+    <label>Preset<select id="preset">
+      <option value="realistisch" selected>Realistisch</option>
+      <option value="dandrino">Dandrino</option>
+      <option value="spielbar">Spielbar</option>
+      <option value="gebirge">Gebirge</option>
+      <option value="custom">Benutzerdefiniert</option>
+    </select></label>
+    <label>Erosionsstärke K<output id="kspOut">0.008</output>
+      <input id="ksp" type="range" min="0" max="0.02" step="0.001" value="0.008"></label>
+    <label>Max. Taltiefe<output id="depthOut">20 %</output>
+      <input id="depth" type="range" min="5" max="40" step="1" value="20"></label>
+    <label>Sedimentationsrate<output id="sedOut">0.012</output>
+      <input id="sed" type="range" min="0" max="0.04" step="0.001" value="0.012"></label>
+    <label>Seen-Mindestfläche<output id="lakeareaOut">48 px²</output>
+      <input id="lakearea" type="range" min="0" max="512" step="8" value="48"></label>
+    <label>Hauptfluss-Schwelle<output id="mainriverOut">8</output>
+      <input id="mainriver" type="range" min="1" max="40" step="1" value="8"></label>
+    <label>Rinnsale<select id="brooks">
+      <option value="0" selected>Aus</option>
+      <option value="1">Blass</option>
+    </select></label>
+    <label>Gebirgsanteil<output id="mountainsOut">50 %</output>
+      <input id="mountains" type="range" min="0" max="100" step="5" value="50"></label>
+    <label>Iterationen<output id="itersOut">20</output>
+      <input id="iters" type="range" min="0" max="40" step="1" value="20"></label>
+    <label>Breitengrad<output id="latitudeOut">48°</output>
+      <input id="latitude" type="range" min="-60" max="70" step="1" value="48"></label>
+    <label>Lapse Rate<output id="lapseOut">0.65 °C/100 m</output>
+      <input id="lapse" type="range" min="0.3" max="1.0" step="0.05" value="0.65"></label>
+    <label>Windrichtung<output id="windOut">270° W</output>
+      <input id="wind" type="range" min="0" max="345" step="15" value="270"></label>
+    <label>Kontinentalität<output id="continentalityOut">1.0×</output>
+      <input id="continentality" type="range" min="0" max="2" step="0.1" value="1"></label>
+    <label>Feuchte-Faktor<output id="moisturefactorOut">1.00×</output>
+      <input id="moisturefactor" type="range" min="0.5" max="1.6" step="0.05" value="1"></label>
+    <label>AOI-Größe<select id="aoisize">
+      <option value="256">256² (256 m)</option>
+      <option value="512">512² (512 m)</option>
+      <option value="1024" selected>1024² (1024 m)</option>
+      <option value="1725">1725² (1725 m)</option>
+    </select></label>
+    <label>AOI-Mikrorelief<output id="aoimicroOut">0.45 m</output>
+      <input id="aoimicro" type="range" min="0" max="2" step="0.05" value="0.45"></label>
+    <label>AOI-Struktur<output id="aoistructureOut">0.15×</output>
+      <input id="aoistructure" type="range" min="0" max="2" step="0.05" value="0.15"></label>
+    <label>AOI-FBM-Anteil<output id="aoifbmOut">0.38</output>
+      <input id="aoifbm" type="range" min="0" max="2" step="0.05" value="0.38"></label>
+    <label>AOI-Ridge-Anteil<output id="aoiridgeOut">1.00</output>
+      <input id="aoiridge" type="range" min="0" max="3" step="0.05" value="1"></label>
+    <label>AOI-Valley-Anteil<output id="aoivalleystrengthOut">0.34</output>
+      <input id="aoivalleystrength" type="range" min="0" max="2" step="0.05" value="0.34"></label>
+    <label>AOI-Billow-Anteil<output id="aoibillowOut">0.00</output>
+      <input id="aoibillow" type="range" min="0" max="2" step="0.05" value="0"></label>
+    <label>AOI-Warp-Akzent<output id="aoiwarpOut">0.18</output>
+      <input id="aoiwarp" type="range" min="0" max="1.5" step="0.05" value="0.18"></label>
+    <label>AOI-Erosion<output id="aoierosionOut">0.15</output>
+      <input id="aoierosion" type="range" min="0" max="1.5" step="0.05" value="0.15"></label>
+    <label>AOI-Erosion Iterationen<output id="aoiitersOut">10</output>
+      <input id="aoiiters" type="range" min="0" max="16" step="1" value="10"></label>
+    <label>AOI-Flusstiefe<output id="aoiriverdepthOut">0.15×</output>
+      <input id="aoiriverdepth" type="range" min="0" max="2.5" step="0.05" value="0.15"></label>
+    <label>AOI-Hardness<output id="aoihardnessOut">0.00</output>
+      <input id="aoihardness" type="range" min="0" max="1" step="0.05" value="0"></label>
+    <label>AOI-Sediment (Kapazität)<output id="aoisedimentOut">2.50 m</output>
+      <input id="aoisediment" type="range" min="0" max="8" step="0.25" value="2.5"></label>
+    <label>AOI-Talus/Glättung<output id="aoitalusOut">0.45</output>
+      <input id="aoitalus" type="range" min="0" max="1" step="0.05" value="0.45"></label>
+    <label>AOI-Deposition<output id="aoidepositionOut">0.05</output>
+      <input id="aoideposition" type="range" min="0" max="1" step="0.05" value="0.05"></label>
+    <label>AOI-Aufräum-Glättung<output id="aoismoothOut">0.55</output>
+      <input id="aoismooth" type="range" min="0" max="1" step="0.05" value="0.55"></label>
+    <label>AOI-Glättungsradius<output id="aoismoothradiusOut">3 px</output>
+      <input id="aoismoothradius" type="range" min="1" max="3" step="1" value="3"></label>
+    <label>AOI-Talrand-Blend<output id="aoivalleyOut">0.55</output>
+      <input id="aoivalley" type="range" min="0" max="1" step="0.05" value="0.55"></label>
+    <label>AOI-Cutoff<output id="aoicutoffOut">12 m</output>
+      <input id="aoicutoff" type="range" min="0" max="20" step="1" value="12"></label>
+    <label>AOI-Flussbreite<output id="aoiriverwidthOut">1.00×</output>
+      <input id="aoiriverwidth" type="range" min="0" max="2" step="0.05" value="1"></label>
+    <label>AOI-Preset<select id="aoipreset6">
+      <option value="ruhig" selected>Ruhig (Default)</option>
+      <option value="neutral">Neutral</option>
+      <option value="saoi9">S-AOI-9 · Flussbett</option>
+      <option value="a">A · Wimmelbild ruhig</option>
+      <option value="b">B · Alpen</option>
+      <option value="c">C · Kulisse</option>
+      <option value="custom">Custom</option>
+    </select></label>
+    <label>AOI-Dichte-Schwelle<output id="aoidensityOut">O3</output>
+      <input id="aoidensity" type="range" min="2" max="5" step="1" value="3"></label>
+    <label>AOI-Schattierung<select id="aoishade">
+      <option value="hill">Hillshade (gefiltert)</option>
+      <option value="height" selected>Höhen-Farben</option>
+    </select></label>
+    <label>AOI-Mitte X<input id="aoicx" type="number" min="0" max="1024" step="0.1" value="512"></label>
+    <label>AOI-Mitte Y<input id="aoicy" type="number" min="0" max="1024" step="0.1" value="512"></label>
+    <div id="aoinav" class="aoi-nav">
+      <button type="button" data-pan="left">←</button>
+      <button type="button" data-pan="up">↑</button>
+      <button type="button" data-pan="down">↓</button>
+      <button type="button" data-pan="right">→</button>
+      <span>Klick zentriert · +/- zoomt</span>
+    </div>
+    <label>Chunk X<input id="chunkx" type="number" min="0" max="1023" step="1" value="7"></label>
+    <label>Chunk Y<input id="chunky" type="number" min="0" max="1023" step="1" value="7"></label>
+    <label>Chunk-Darstellung<select id="chunkview">
+      <option value="relief" selected>Höhen/Hillshade</option>
+      <option value="material">Material-IDs</option>
+    </select></label>
+    <label>Höhenlinien<select id="contourtoggle">
+      <option value="1" selected>Ein</option>
+      <option value="0">Aus</option>
+    </select></label>
+    <label>Konturintervall<select id="contourinterval">
+      <option value="1">1 m</option>
+      <option value="5" selected>5 m</option>
+      <option value="10">10 m</option>
+    </select></label>
+    <div id="chunknav" class="aoi-nav">
+      <button type="button" data-chunk-pan="left">←</button>
+      <button type="button" data-chunk-pan="up">↑</button>
+      <button type="button" data-chunk-pan="down">↓</button>
+      <button type="button" data-chunk-pan="right">→</button>
+      <span>1 Chunk · Klick zentriert</span>
+    </div>
+  </section>
+  <div id="load">
+    <div id="loadbar"><i id="loadfill"></i></div>
+    <span id="loadphase">Bereit</span>
+  </div>
+  <div id="stage">
+    <div id="frame"><canvas id="view" width="1024" height="1024"></canvas></div>
+    <aside id="previews" hidden>
+      <figure>
+        <canvas id="aoiPreview" width="256" height="256"></canvas>
+        <figcaption><b>AOI-Vorschau · 1 m</b><br><span id="aoiPreviewMeta">–</span></figcaption>
+      </figure>
+      <figure>
+        <canvas id="chunkPreview" width="207" height="207"></canvas>
+        <figcaption><b>Chunk-Vorschau · 3×3 nahtfrei</b><br><span id="chunkPreviewMeta">–</span></figcaption>
+      </figure>
+    </aside>
+  </div>
+  <section id="legend" hidden></section>
+  <p id="stats"></p>
+</main>
+<script src="continent.js"></script>
+<script src="nodes.js"></script>
+<script src="terrain.js"></script>
+<script src="climate.js"></script>
+<script src="aoi.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

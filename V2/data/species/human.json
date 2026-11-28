@@ -1,0 +1,15 @@
+{
+  "id": "human",
+  "display_name": "Human",
+  "child_age": 14,
+  "adult_age": 18,
+  "elder_age": 65,
+  "max_age": 90,
+  "base_speed": 1.0,
+  "hunger_rate_per_tick": 0.00005,
+  "energy_rate_per_tick": -0.00003,
+  "traits": [
+    "steady_hand",
+    "quick_learner"
+  ]
+}

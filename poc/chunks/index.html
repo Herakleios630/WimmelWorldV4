@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WimmelWorld · Chunk-City-Lab (Engine)</title>
+<style>
+  :root { --bg:#0b0d10; --panel:#141820; --line:#26303c; --text:#dce6f2;
+    --muted:#8a99aa; --accent:#e9a14a; --ok:#9cd67a; --bad:#ef7d7d; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font:12px/1.45 Consolas, "Cascadia Mono", monospace; overflow:hidden; }
+  #app { display:grid; grid-template-columns:290px 1fr; height:100%; }
+  aside { background:var(--panel); border-right:1px solid var(--line);
+    padding:12px; overflow:auto; }
+  h1 { margin:0 0 2px; font-size:13px; letter-spacing:.04em; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin-bottom:12px; }
+  .grp { border-top:1px solid var(--line); padding-top:10px; margin-top:10px; }
+  label { display:block; color:var(--muted); margin:8px 0 3px; }
+  .hint { color:var(--muted); font-size:11px; margin-top:4px; }
+  input,select { width:100%; background:#0f1319; color:var(--text);
+    border:1px solid var(--line); padding:5px 6px; border-radius:3px; }
+  button { background:#1d2530; color:var(--text); border:1px solid var(--line);
+    border-radius:3px; padding:7px 9px; cursor:pointer; width:100%; margin-top:8px; }
+  button:hover { border-color:var(--accent); }
+  #badge { border:1px solid var(--line); border-radius:3px; padding:5px 7px;
+    color:var(--muted); margin-top:8px; }
+  #badge.ok { color:var(--ok); border-color:#3f6b45; }
+  #badge.bad { color:var(--bad); border-color:#7a3a3a; }
+  #stage { position:relative; overflow:hidden; }
+  #map { display:block; width:100%; height:100%; image-rendering:pixelated; }
+  #hud { position:absolute; left:10px; bottom:10px; color:var(--muted);
+    background:rgba(10,13,17,.86); border:1px solid var(--line);
+    padding:7px 9px; white-space:pre; font-size:11px; }
+  #legend { position:absolute; right:10px; top:10px; color:var(--muted);
+    background:rgba(10,13,17,.86); border:1px solid var(--line);
+    padding:7px 9px; white-space:pre; font-size:11px; }
+  #legend .lg { display:flex; align-items:center; gap:6px; margin:2px 0; }
+  #legend .sw { width:11px; height:11px; display:inline-block;
+    border-radius:2px; border:1px solid rgba(0,0,0,.35); }
+  #legend .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+  #selftest { position:absolute; left:10px; top:10px; max-width:64%;
+    max-height:86%; overflow:auto;
+    background:rgba(10,13,17,.94); border:1px solid var(--line);
+    padding:8px; white-space:pre-wrap; display:none; font-size:11px; }
+  #selftest.ok { display:block; border-color:var(--ok); }
+  #selftest.bad { display:block; border-color:var(--bad); }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  #stats { white-space:pre-wrap; color:var(--text); }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>WimmelWorld <span>Chunk-City</span></h1>
+    <div class="sub">S3b · Engine-Stadt im Chunk-Raster<br>
+      SETTLEMENT_ENGINE · 7 Tiers · S1a-Sites</div>
+    <div class="grp">
+      <label>Seed</label>
+      <input id="seed" type="number" min="1" max="999999" value="7">
+      <label>Tier</label>
+      <select id="tier">
+        <option value="weiler">Weiler</option>
+        <option value="dorf">Dorf</option>
+        <option value="kirchdorf">Kirchdorf</option>
+        <option value="kleinstadt">Kleinstadt</option>
+        <option value="mittelstadt">Mittelstadt</option>
+        <option value="grossstadt">Großstadt</option>
+        <option value="metropole">Metropole</option>
+      </select>
+      <label>Site (S1a)</label>
+      <select id="site"></select>
+      <label>Chunk-Raster</label>
+      <select id="size">
+        <option value="100">100 × 100 m</option>
+        <option value="50">50 × 50 m</option>
+      </select>
+      <div class="hint" id="siteWater">Site-Wasser: –</div>
+      <button id="rebuild">Stadt neu bauen</button>
+    </div>
+    <div class="grp">
+      <label>Debug</label>
+      <button id="chunkBtn">Chunk-Grenzen aus</button>
+      <button id="portBtn">Ports aus</button>
+      <button id="poiBtn">POIs aus</button>
+      <button id="blockBtn">Blockkanten aus</button>
+      <div class="hint">Ports aus der Engine (100/50 m), Blöcke/Plots
+        und POIs direkt aus dem Engine-Plan. 50/50-Referenz bleibt im
+        SelfTest.</div>
+    </div>
+    <div class="grp">
+      <div id="badge">Selbsttest läuft …</div>
+      <div id="stats"></div>
+    </div>
+  </aside>
+  <main id="stage">
+    <canvas id="map"></canvas>
+    <div id="selftest"></div>
+    <div id="legend">
+      <div class="lg"><span class="sw" style="background:#b09a70"></span>Hauptstrasse (7 m)</div>
+      <div class="lg"><span class="sw" style="background:#7c6f5a"></span>Gasse</div>
+      <div class="lg"><span class="sw" style="background:#b2a17c"></span>Platz</div>
+      <div class="lg"><span class="sw" style="background:#77736d"></span>Wand</div>
+      <div class="lg"><span class="sw" style="background:#b96a3f"></span>Haus</div>
+      <div class="lg"><span class="sw" style="background:#6f86b0"></span>Werkstatt</div>
+      <div class="lg"><span class="dot" style="background:#3fb6ff"></span>Port (main)</div>
+      <div class="lg"><span class="dot" style="background:#bfeaff"></span>Port (Gasse)</div>
+      <div class="lg"><span class="dot" style="background:#ffd76a"></span>Tor</div>
+      <div class="lg"><span class="sw" style="background:#7fe0c0"></span>Blockkante</div>
+      <div class="lg"><span class="dot" style="background:#7fe0c0"></span>Knoten</div>
+      <div class="lg"><span class="sw" style="background:#7b6f86"></span>Kirche</div>
+      <div class="lg"><span class="sw" style="background:#6f6a63"></span>Burg</div>
+      <div class="lg">Wasser: Site-Lage (Engine-Plan ohne Wasser)</div>
+    </div>
+    <div id="hud"></div>
+  </main>
+</div>
+<script>window.CHUNK_CITY_NO_UI = true;</script>
+<script src="../world/gen.js"></script>
+<script src="../settlements/tier_configs.js"></script>
+<script src="../settlements/engine.js"></script>
+<script src="../settlements/settlements.js"></script>
+<script src="chunks.js?v=8" charset="utf-8"></script>
+<script src="ui.js?v=1" charset="utf-8"></script>
+</body>
+</html>

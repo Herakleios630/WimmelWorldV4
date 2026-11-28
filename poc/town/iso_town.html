@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Town ISO · Marktplatz-Baukasten</title>
+<style>
+  :root { --bg:#15181d; --panel:#1e232b; --line:#2c333d; --fg:#d9dee6;
+          --mut:#8d98a7; --acc:#d9a24a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:13px/1.45 Consolas, "Courier New", monospace; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line);
+           display:flex; gap:16px; align-items:baseline; }
+  header h1 { font-size:15px; margin:0; color:var(--acc); }
+  header .st { color:var(--mut); }
+  main { display:flex; gap:16px; padding:16px; align-items:flex-start; }
+  .panel { background:var(--panel); border:1px solid var(--line);
+           border-radius:6px; padding:12px; }
+  #controls { width:250px; flex:0 0 auto; }
+  label { display:block; color:var(--mut); font-size:11px;
+          text-transform:uppercase; letter-spacing:.04em; margin:10px 0 3px; }
+  select, button, input[type=number] {
+          width:100%; background:#252b34; color:var(--fg);
+          border:1px solid #3a424e; border-radius:4px; padding:6px 8px;
+          font:inherit; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  .checks label { display:flex; gap:8px; align-items:center; margin:6px 0;
+                  color:var(--fg); text-transform:none; font-size:12px; }
+  .checks input { width:auto; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  #single { display:block; }
+  #frame { background:
+      repeating-conic-gradient(#20252c 0% 25%, #262c35 0% 50%) 0 0/16px 16px;
+      border:1px solid var(--line); border-radius:6px; padding:10px;
+      display:inline-block; }
+  canvas { display:block; image-rendering:pixelated; }
+  #metrics { margin-top:10px; color:var(--mut); font-size:11px;
+             white-space:pre-wrap; }
+  #side { width:280px; flex:0 0 auto; }
+  #selftest { white-space:pre-wrap; font-size:11px; color:var(--mut);
+              max-height:560px; overflow:auto; }
+  .ok { color:#79c07a; } .bad { color:#d66; }
+  body.shot header, body.shot #controls, body.shot #side,
+  body.shot #metrics { display:none; }
+  body.shot main { display:flex; justify-content:center; align-items:center;
+                   min-height:100vh; padding:0; }
+  body.shot #frame { border:0; border-radius:0; padding:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Town ISO · Marktplatz-Baukasten</h1>
+  <span class="st">2:1 Diamant · Rathaus 8×10 · Gildenhaus 6×8 · Markthalle 8×12 · 1 Tile = 32×16 px</span>
+</header>
+<main>
+  <section class="panel" id="controls">
+    <label for="asset">Gebaeude</label>
+    <select id="asset">
+      <option value="town_hall">Rathaus 8×10 m · Arkade · Turm/Uhr</option>
+      <option value="guildhall">Gildenhaus 6×8 m · Fachwerk · Schild</option>
+      <option value="market_hall">Markthalle 8×12 m · offene Bogen</option>
+      <option value="inn">Gasthaus 6×8 m · Stall · Schild</option>
+      <option value="hospital">Spital 8×12 m · Kapelle</option>
+      <option value="bathhouse">Badstube 5×7 m · Stein</option>
+      <option value="granary">Kornspeicher 6×8 m · Hochboden</option>
+      <option value="warehouse">Lagerhaus 8×12 m · Tor · Kranbalken</option>
+      <option value="watermill">Wassermuehle 4×6 m · Rad · Gerinne</option>
+      <option value="windmill">Bockwindmuehle 4×4 m · Segel</option>
+      <option value="windmill_tower">Turmwindmuehle 4×4 m · Kappe</option>
+      <option value="windmill_smock">Smockwindmuehle 6×6 m · Galerie</option>
+    </select>
+    <label for="rot">Rotation</label>
+    <select id="rot">
+      <option value="0">0°</option>
+      <option value="90">90°</option>
+      <option value="180">180°</option>
+      <option value="270">270°</option>
+    </select>
+    <label for="palette">Palette</label>
+    <select id="palette"></select>
+    <label for="seed">Seed</label>
+    <input id="seed" type="number" min="1" max="9999" step="1" value="1">
+    <label for="time">Tageszeit</label>
+    <select id="time">
+      <option value="0.25">Morgen 06:00</option>
+      <option value="0.5" selected>Mittag 12:00</option>
+      <option value="0.75">Abend 18:00</option>
+      <option value="0">Nacht 00:00</option>
+    </select>
+    <label for="zoom">Zoom</label>
+    <select id="zoom">
+      <option value="1">1</option>
+      <option value="1.5" selected>1.5</option>
+      <option value="2">2</option>
+      <option value="2.5">2.5</option>
+      <option value="3">3</option>
+      <option value="4">4</option>
+    </select>
+    <div class="checks">
+      <label><input type="checkbox" id="snow"> Schnee</label>
+      <label><input type="checkbox" id="masks"> Masken</label>
+      <label><input type="checkbox" id="onlyMask"> nur Maske</label>
+      <label><input type="checkbox" id="grid"> Footprint-Gitter</label>
+      <label><input type="checkbox" id="normal"> Normalen</label>
+    </div>
+    <label>Aktionen</label>
+    <button id="runTest">Selbsttest</button>
+    <button id="copy">Link kopieren</button>
+    <div class="row" style="margin-top:8px">
+      <button id="png">PNG</button>
+      <button id="idx">Index-PNG</button>
+    </div>
+    <button id="json" style="margin-top:8px">JSON</button>
+  </section>
+
+  <section id="single">
+    <div id="frame"><canvas id="view" width="560" height="460"></canvas></div>
+    <div id="metrics"></div>
+  </section>
+
+  <section class="panel" id="side">
+    <label>Selbsttest</label>
+    <div id="selftest">?</div>
+  </section>
+</main>
+
+<script src="blockout/town_iso_data.js"></script>
+<script src="paint_town_iso.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = window.HK_TOWN;
+  const CW = 560, CH = 460;
+  const SNOW_NZ = (T.snow && T.snow.nz) || 0.34;
+  const FACE_COLOURS = {
+    0: [0, 0, 0], 1: [150, 112, 72], 2: [205, 180, 138],
+    3: [154, 152, 142], 4: [112, 118, 126], 20: [96, 92, 80],
+    21: [48, 42, 36], 22: [48, 42, 36], 37: [96, 64, 36],
+    40: [70, 46, 26], 41: [214, 180, 64], 43: [190, 120, 86],
+    45: [226, 214, 176], 46: [198, 162, 39], 47: [120, 160, 190],
+    48: [180, 70, 52], 49: [70, 120, 150], 50: [120, 86, 48],
+    51: [186, 180, 168], 52: [150, 146, 136]
+  };
+  const state = {
+    asset: 'town_hall', rot: 0, palette: 'p01', seed: 1, zoom: 1.5,
+    time: 0.5, snow: false, masks: false, onlyMask: false, grid: false,
+    normal: false
+  };
+  let current = null;
+  let selftestMode = false;
+
+  function qs() { return new URLSearchParams(location.search); }
+  function num(v, f) {
+    const n = parseFloat(v);
+    return isFinite(n) ? n : f;
+  }
+  function readState() {
+    const q = qs();
+    const list = T.assets();
+    if (q.get('asset')) state.asset = q.get('asset');
+    if (list.indexOf(state.asset) < 0) {
+      state.asset = list.indexOf('town_hall') >= 0 ? 'town_hall' : list[0];
+    }
+    if (q.get('rot')) state.rot = parseInt(q.get('rot'), 10) || 0;
+    if (q.get('palette')) state.palette = q.get('palette');
+    if (!T.palettes.has(state.palette)) state.palette = 'p01';
+    if (q.get('zoom') != null) state.zoom = num(q.get('zoom'), 1.5);
+    if (q.get('seed') != null) state.seed = parseInt(q.get('seed'), 10) || 1;
+    if (q.get('time') != null) state.time = num(q.get('time'), 0.5);
+    for (const key of ['snow', 'masks', 'onlyMask', 'grid', 'normal']) {
+      if (q.get(key) != null) state[key] = q.get(key) === '1';
+    }
+    if (q.get('shot') === '1' && !(state.zoom > 0)) state.zoom = 1.5;
+  }
+  function writeState() {
+    const q = new URLSearchParams();
+    q.set('asset', state.asset);
+    q.set('rot', String(state.rot));
+    q.set('palette', state.palette);
+    q.set('seed', String(state.seed));
+    q.set('time', String(state.time));
+    q.set('zoom', String(state.zoom));
+    for (const key of ['snow', 'masks', 'onlyMask', 'grid', 'normal']) {
+      if (state[key]) q.set(key, '1');
+    }
+    if (qs().get('selftest') === '1') q.set('selftest', '1');
+    history.replaceState(null, '', location.pathname + '?' + q.toString());
+  }
+  function maskRGBA(comp) {
+    const out = new Uint8ClampedArray(comp.width * comp.height * 4);
+    for (let i = 0; i < comp.ids.length; i++) {
+      const c = FACE_COLOURS[comp.ids[i]] || FACE_COLOURS[0];
+      const q = i * 4;
+      out[q] = c[0]; out[q + 1] = c[1]; out[q + 2] = c[2];
+      out[q + 3] = comp.ids[i] ? 255 : 0;
+    }
+    return out;
+  }
+  function offscreen(w, h, rgba) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+    return c;
+  }
+  function rotLocal(x, y, deg, w, d) {
+    const cx = w * 0.5, cy = d * 0.5;
+    if (deg === 90) return [cx - (y - cy), cy + (x - cx)];
+    if (deg === 180) return [2 * cx - x, 2 * cy - y];
+    if (deg === 270) return [cx + (y - cy), cy - (x - cx)];
+    return [x, y];
+  }
+  function projLocal(x, y, z) {
+    return [(x - y) * 16.0, -(x + y) * 8.0 + 9.0 * z];
+  }
+  function drawGrid(ctx, comp, ox, oy) {
+    const m = comp.metrics.scene;
+    const ids = comp.ids;
+    const w = comp.width, h = comp.height;
+    const fw = m.footprint[0], fd = m.footprint[1];
+    const put = (x, y, colour) => {
+      const r = rotLocal(x, y, m.rotation, fw, fd);
+      const u = projLocal(r[0], r[1], 0.0);
+      const ix = Math.round(u[0] - m.u0);
+      const iy = Math.round((m.v0 + h) - u[1]);
+      if (ix < 0 || iy < 0 || ix >= w || iy >= h) return;
+      const fid = ids[iy * w + ix];
+      if (fid !== 20 && fid !== 0) return;
+      ctx.fillStyle = colour;
+      ctx.fillRect(ix + ox, iy + oy, 1, 1);
+    };
+    const line = (x0, y0, x1, y1, colour) => {
+      const len = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
+      const steps = Math.ceil(len * 8);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        put(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, colour);
+      }
+    };
+    for (let k = 0; k <= fw; k++) {
+      line(k, 0, k, fd, k === 0 || k === fw
+        ? 'rgba(150,220,140,.95)' : 'rgba(38,54,34,.85)');
+    }
+    for (let k = 0; k <= fd; k++) {
+      line(0, k, fw, k, k === 0 || k === fd
+        ? 'rgba(150,220,140,.95)' : 'rgba(38,54,34,.85)');
+    }
+  }
+
+  const LIGHT = (() => {
+    const v = [-0.42, 0.55, 0.72];
+    const n = Math.hypot(v[0], v[1], v[2]);
+    return [v[0] / n, v[1] / n, v[2] / n];
+  })();
+  function n2hash(ix, iy) {
+    let n = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263)) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177) | 0;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+  function noise2(x, y) {
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    const fx = x - x0, fy = y - y0;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = n2hash(x0, y0), b = n2hash(x0 + 1, y0);
+    const c = n2hash(x0, y0 + 1), d = n2hash(x0 + 1, y0 + 1);
+    const top = a + (b - a) * sx;
+    const bot = c + (d - c) * sx;
+    return top + (bot - top) * sy;
+  }
+  function snowHeight(px, py) {
+    return noise2(px * 0.13, py * 0.13) * 0.68 +
+      noise2(px * 0.37 + 5.1, py * 0.37 + 9.3) * 0.32;
+  }
+  function lightRGBA(comp, lut, opts) {
+    const o = opts || {};
+    const snowOn = !!o.snow;
+    const t = o.time == null ? 0.5 : ((o.time % 1) + 1) % 1;
+    const phase = (t - 0.5) * Math.PI * 2;
+    const day = Math.max(0, Math.cos(phase));
+    const dusk = Math.max(0, 1 - Math.abs(Math.cos(phase)));
+    const night = 1 - day;
+    const ambient = 0.58 - 0.22 * night;
+    const sun = 0.55 * (0.35 + 0.65 * day);
+    const tint = [0.98 - 0.36 * night + 0.32 * dusk,
+      0.99 - 0.27 * night - 0.02 * dusk,
+      1.03 + 0.05 * night - 0.45 * dusk];
+    const lamp = night;
+    const w = comp.width, h = comp.height;
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      const v = comp.index.data[i];
+      if (!v) continue;
+      const px = i % w, py = (i / w) | 0;
+      const id = comp.ids[i];
+      const q = i * 4, p = v * 4;
+      const nx = comp.normals[i * 3];
+      const ny = comp.normals[i * 3 + 1];
+      const nz = comp.normals[i * 3 + 2];
+      const ndl = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
+      const sh = ambient + ndl * sun;
+      let r = lut[p] * sh * tint[0];
+      let g = lut[p + 1] * sh * tint[1];
+      let b = lut[p + 2] * sh * tint[2];
+      if (snowOn && (id === 20 || (id === 43 && nz > 0.20))) {
+        const hgt = snowHeight(px, py);
+        const dither = id === 43
+          ? (noise2(px * 0.47 + 2.7, py * 0.47 - 1.1) - 0.5) * 0.12 : 0;
+        const amount = id === 20
+          ? Math.max(0, Math.min(1, 0.72 + (hgt - 0.5) * 0.34 + dither))
+          : Math.max(0, Math.min(1,
+            (nz - 0.20) / 0.35 + (hgt - 0.5) * 0.18 + dither));
+        if (amount > 0) {
+          const step = hgt < 0.34 ? -6 : (hgt > 0.70 ? 4 : 0);
+          const albedo = 236 + step;
+          const ss = 0.84 + 0.12 * Math.min(1, sh);
+          r = r * (1 - amount) + albedo * ss * 0.97 * amount;
+          g = g * (1 - amount) + albedo * ss * 1.00 * amount;
+          b = b * (1 - amount) + albedo * ss * 1.05 * amount;
+        }
+      }
+      if (lamp > 0 && comp.emissive && comp.emissive[i]) {
+        r += 72 * lamp;
+        g += 46 * lamp;
+        b += 16 * lamp;
+      }
+      out[q] = r; out[q + 1] = g; out[q + 2] = b; out[q + 3] = 255;
+    }
+    return out;
+  }
+  function normalRGBA(comp) {
+    const w = comp.width, h = comp.height;
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      if (!comp.index.data[i]) continue;
+      const q = i * 4;
+      out[q] = (comp.normals[i * 3] * 0.5 + 0.5) * 255;
+      out[q + 1] = (comp.normals[i * 3 + 1] * 0.5 + 0.5) * 255;
+      out[q + 2] = (comp.normals[i * 3 + 2] * 0.5 + 0.5) * 255;
+      out[q + 3] = 255;
+    }
+    return out;
+  }
+  function renderRGBA(comp, opts) {
+    const o = opts || {};
+    if (o.normal || o.normalView) return normalRGBA(comp);
+    const pal = T.palettes.get(o.palette == null ? state.palette : o.palette);
+    return lightRGBA(comp, T.buildLUT(pal), {
+      snow: o.snow == null ? state.snow : o.snow,
+      time: o.time == null ? state.time : o.time
+    });
+  }
+  function drawComponent(canvas, comp, opts) {
+    const o = opts || {};
+    const ctx = canvas.getContext('2d');
+    const w = comp.width, h = comp.height;
+    const ox = Math.floor((CW - w) / 2), oy = Math.floor((CH - h) / 2);
+    const rgba = renderRGBA(comp, o);
+    ctx.clearRect(0, 0, CW, CH);
+    if (o.masks || o.onlyMask) {
+      const mask = offscreen(w, h, maskRGBA(comp));
+      if (o.onlyMask) {
+        ctx.drawImage(mask, ox, oy);
+      } else {
+        ctx.drawImage(offscreen(w, h, rgba), ox, oy);
+        ctx.globalAlpha = 0.45;
+        ctx.drawImage(mask, ox, oy);
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      ctx.drawImage(offscreen(w, h, rgba), ox, oy);
+    }
+    if (o.grid) drawGrid(ctx, comp, ox, oy);
+    return { ox: ox, oy: oy, rgba: rgba };
+  }
+  function paintSingle() {
+    current = T.paint({
+      asset: state.asset, rot: state.rot, seed: state.seed,
+      palette: state.palette, snow: state.snow, time: state.time
+    });
+    const canvas = document.getElementById('view');
+    const out = drawComponent(canvas, current, state);
+    canvas.style.width = (CW * state.zoom) + 'px';
+    canvas.style.height = (CH * state.zoom) + 'px';
+    showMetrics(out.rgba);
+  }
+  function showMetrics(rgba) {
+    const m = current.metrics;
+    const pal = T.palettes.get(state.palette);
+    const lines = [
+      'asset       ' + current.asset + '  ·  ' + current.kind + '  ·  ' +
+        m.scene.footprint[0] + '×' + m.scene.footprint[1] + ' m  ·  ' +
+        m.scene.storeys + ' Geschosse',
+      'rot/time    ' + current.rot + '°  ·  ' + state.time.toFixed(2) +
+        '  ·  ' + (state.normal ? 'Normalen' : 'Farbe') +
+        '  ·  ' + pal.id + ' ' + pal.name,
+      'sprite      ' + m.sprite.w + '×' + m.sprite.h +
+        ' at ' + m.sprite.x + ',' + m.sprite.y,
+      'coverage    ' + (m.coverage * 100).toFixed(2) + ' % (' +
+        m.painted + '/' + m.masked + ')',
+      'windows     ' + current.windows.length,
+      'door/sign   ' + current.door.pixels + ' / ' + current.sign.pixels +
+        ' px  ·  Schild ' + (current.sign.visible ? 'ja' : 'nein'),
+      'gate/clock  ' + current.gate.pixels + ' / ' + current.clock.pixels +
+        ' px',
+      'arcade      ' + current.arcade.pixels + ' px  ·  Rad ' +
+        current.wheel.pixels + '  ·  Segel ' + current.sails.pixels +
+        '  ·  Wasser ' + current.water.pixels,
+      'faces       ' + JSON.stringify(m.faces),
+      'bands       ' + m.bands + '   outline ' + current.outline + ' px',
+      'index hash  ' + m.hash,
+      'rgba hash   ' + T.hashBytes(rgba)
+    ];
+    const el = document.getElementById('metrics');
+    if (el) el.textContent = lines.join('\n');
+  }
+
+  function fillPalette() {
+    const sel = document.getElementById('palette');
+    if (!sel || sel.options.length) return;
+    for (const p of T.palettes.list()) {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.id + ' · ' + p.name;
+      sel.appendChild(o);
+    }
+  }
+  function download(name, url) {
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function exportPng(indexMode) {
+    const w = current.width, h = current.height;
+    const rgba = indexMode
+      ? new Uint8ClampedArray(current.index.toIndexRGBA())
+      : renderRGBA(current, state);
+    const c = offscreen(w, h, rgba);
+    download('town_iso_' + current.asset + '_' + current.rot + '_' +
+      state.palette + (indexMode ? '_index' : '') + '.png',
+      c.toDataURL('image/png'));
+  }
+  function exportJson() {
+    const m = current.metrics;
+    const payload = {
+      version: 'v1-town-iso/1', asset: current.asset, kind: current.kind,
+      footprint: current.footprint, storeys: current.storeys,
+      rot: current.rot, palette: state.palette, seed: state.seed,
+      time: state.time, normal: state.normal, snow: state.snow,
+      sprite: m.sprite, coverage: m.coverage,
+      faces: m.faces, bands: m.bands, outline: current.outline,
+      index_hash: m.hash, windows: current.windows.length,
+      door: current.door, sign: current.sign, gate: current.gate,
+      clock: current.clock, arcade: current.arcade, stable: current.stable,
+      hay: current.hay, wheel: current.wheel, sails: current.sails,
+      water: current.water, cross: current.cross, hoist: current.hoist,
+      vent: current.vent
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)],
+      { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    download('town_iso_' + current.asset + '_' + current.rot + '.json', url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function selftest() {
+    const out = [];
+    let failed = 0;
+    const check = (name, ok, detail) => {
+      if (!ok) failed++;
+      out.push((ok ? 'PASS ' : 'FAIL ') + name +
+        (detail == null ? '' : ' :: ' + JSON.stringify(detail)));
+    };
+    const list = T.assets();
+    const rots = [0, 90, 180, 270];
+    const paint = (a, r, s) => T.paint({
+      asset: a, rot: r, seed: s == null ? 1 : s, palette: 'p01'
+    });
+    const paintTime = (a, r, t) => T.paint({
+      asset: a, rot: r, seed: 1, palette: 'p01', time: t
+    });
+    const rolesOf = (c, prefix) => {
+      const out = [];
+      const rs = c.metrics.scene.faces_role || {};
+      for (const key of Object.keys(rs)) {
+        for (const role of rs[key] || []) {
+          if (role && role.indexOf(prefix) === 0) out.push(role);
+        }
+      }
+      return out;
+    };
+    const all = [];
+    for (const asset of list) {
+      for (const rot of rots) all.push(paint(asset, rot, 1));
+    }
+    check('0. Daten ' + list.length + ' Assets x 4 = ' +
+      (list.length * 4) + ' Ansichten',
+      all.length === list.length * 4, [list, all.length]);
+    const d1 = paint('town_hall', 0, 1);
+    const d2 = paint('town_hall', 0, 1);
+    check('1. Determinismus Index-Hash',
+      d1.metrics.hash === d2.metrics.hash,
+      [d1.metrics.hash, d2.metrics.hash]);
+    check('2. Masken vollstaendig, 100 % Deckung',
+      all.every(c => c.metrics.masked > 0 &&
+        c.metrics.coverage === 1 &&
+        c.metrics.painted === c.metrics.masked),
+      all.map(c => [c.asset, c.rot, c.metrics.painted, c.metrics.masked]));
+    let polyOk = true;
+    let normalBad = 0;
+    for (const c of all) {
+      const sc = c.metrics.scene;
+      const fs = sc.faces_px || {};
+      const ns = sc.faces_normal || {};
+      const rs = sc.faces_role || {};
+      for (const fid of Object.keys(fs)) {
+        if (!ns[fid] || !rs[fid] ||
+            fs[fid].length !== ns[fid].length ||
+            fs[fid].length !== rs[fid].length) polyOk = false;
+      }
+      if (!fs['20'] || !fs['43'] || !fs['43'].length) polyOk = false;
+      for (let i = 0; i < c.width * c.height; i++) {
+        if (!c.index.data[i]) continue;
+        const nx = c.normals[i * 3];
+        const ny = c.normals[i * 3 + 1];
+        const nz = c.normals[i * 3 + 2];
+        if (nx * nx + ny * ny + nz * nz < 0.5) normalBad++;
+      }
+    }
+    check('3. Normalen + Polygone vollstaendig',
+      polyOk && normalBad === 0, [polyOk, normalBad]);
+    const want = {
+      town_hall: [8, 10], guildhall: [6, 8], market_hall: [8, 12],
+      inn: [6, 8], hospital: [8, 12], bathhouse: [5, 7],
+      granary: [6, 8], warehouse: [8, 12], watermill: [4, 6],
+      windmill: [4, 4], windmill_tower: [4, 4], windmill_smock: [6, 6]
+    };
+    const fpOk = list.every(asset => {
+      const c = paint(asset, 0, 1);
+      const m = c.metrics.scene, p = m.house_px;
+      const W = want[asset][0], D = want[asset][1];
+      return m.footprint[0] === W && m.footprint[1] === D &&
+        Math.abs((p.x1 - p.x0) - (W + D) * 16) <= 1.5 &&
+        Math.abs((p.y1 - p.y0) - (W + D) * 8) <= 1.5;
+    });
+    check('4. Footprints exakt je Asset', fpOk,
+      list.map(a => [a, paint(a, 0, 1).metrics.scene.footprint,
+        paint(a, 0, 1).metrics.scene.house_px]));
+    const rotHashes = {};
+    for (const asset of list) {
+      rotHashes[asset] = rots.map(r => paint(asset, r, 1).metrics.hash);
+    }
+    check('5. 4 Rotationen je Asset verschieden',
+      list.every(a => new Set(rotHashes[a]).size === 4), rotHashes);
+    const doorOk = list.every(a => paint(a, 0, 1).door.pixels > 0);
+    const signOk = list.every(a => paint(a, 0, 1).sign.pixels > 0);
+    check('6. Tueren + Schilder sichtbar je Asset',
+      doorOk && signOk,
+      list.map(a => [a, paint(a, 0, 1).door.pixels,
+        paint(a, 0, 1).sign.pixels]));
+    let winOk = true;
+    const winInfo = [];
+    for (const c of all) {
+      if (!c.windows.length) winOk = false;
+      for (const win of c.windows) {
+        if (win.w !== 12 || win.h !== 8) winOk = false;
+        if (win.visible < Math.max(10, win.expected * 0.5)) winOk = false;
+      }
+      if (c.rot === 0) winInfo.push([c.asset, c.windows.length,
+        c.door.pixels, c.sign.pixels]);
+    }
+    check('7. Fenster 12x8 px, sichtbar, je Asset',
+      winOk, winInfo);
+    const WS = Math.hypot(16.0, 8.0);
+    const mainAssets = ['town_hall', 'guildhall', 'market_hall', 'inn',
+      'hospital', 'bathhouse', 'granary', 'warehouse'];
+    let distOk = true, pitchOk = true, longOk = true;
+    const distInfo = [], pitchInfo = [];
+    for (const c of all) {
+      const roles = new Set(c.windows.map(w => w.role));
+      if (mainAssets.indexOf(c.asset) >= 0 && c.rot === 0 && roles.size < 2) {
+        distOk = false;
+        distInfo.push([c.asset, c.rot, roles.size]);
+      }
+      const byRole = {};
+      for (const win of c.windows) {
+        (byRole[win.role] = byRole[win.role] || []).push(win);
+      }
+      for (const role of Object.keys(byRole)) {
+        const wins = byRole[role];
+        const poly = c.metrics.scene.faces_px[String(wins[0].fid)][wins[0].poly];
+        const A = poly[0], Bv = poly[1];
+        const sw = Math.hypot(Bv[0] - A[0], Bv[1] - A[1]);
+        const rows = {};
+        for (const win of wins) (rows[win.row] = rows[win.row] || []).push(win);
+        let best = [];
+        for (const rk of Object.keys(rows)) {
+          const list = rows[rk].sort((a, b) => a.x - b.x);
+          if (list.length > best.length) best = list;
+        }
+        if (sw >= 100 && best.length >= 4) {
+          const gaps = [];
+          for (let i = 1; i < best.length; i++) {
+            gaps.push((best[i].x - best[i - 1].x) / WS);
+          }
+          gaps.sort((a, b) => a - b);
+          const med = gaps[Math.floor(gaps.length / 2)];
+          if (med < 0.85 || med > 1.6) {
+            pitchOk = false;
+            pitchInfo.push([c.asset, c.rot, role, med]);
+          }
+        }
+        if (sw >= 150 && best.length < 5) {
+          longOk = false;
+          pitchInfo.push([c.asset, c.rot, role, 'long', best.length]);
+        }
+      }
+    }
+    check('7a. Fenster ueber mehrere Fassaden verteilt', distOk, distInfo);
+    check('7b. Fensterraster 1,0-1,5 m, lange Waende voll',
+      pitchOk && longOk, pitchInfo.slice(0, 8));
+    const th = paint('town_hall', 0, 1);
+    const inn = paint('inn', 0, 1);
+    const wh = paint('warehouse', 0, 1);
+    const hosp = paint('hospital', 0, 1);
+    const bath = paint('bathhouse', 0, 1);
+    const market = paint('market_hall', 0, 1);
+    const water = paint('watermill', 0, 1);
+    const wind = paint('windmill', 0, 1);
+    const windTower = paint('windmill_tower', 0, 1);
+    const windSmock = paint('windmill_smock', 0, 1);
+    const thMeta = th.metrics.scene;
+    const tower = thMeta.blocks.find(b => b.name === 'tower');
+    const hall = thMeta.blocks.find(b => b.name === 'hall');
+    check('8. Rathaus Arkade, Turm und Uhr',
+      th.arcade.pixels > 0 && th.clock.pixels > 0 &&
+      tower && hall && tower.ridge > hall.ridge &&
+      thMeta.clocks.length === 1,
+      [th.arcade.pixels, th.clock.pixels,
+        tower ? tower.ridge : null, hall ? hall.ridge : null]);
+    check('9. Gasthaus Stall/Heu, Lager Tor/Kran, Spital Kapelle, Badstube',
+      inn.stable.pixels > 0 && inn.hay.pixels > 0 &&
+      wh.gate.pixels > 0 && wh.hoist.pixels > 0 &&
+      hosp.cross.pixels > 0 && bath.vent.pixels > 0,
+      [inn.stable.pixels, inn.hay.pixels, wh.gate.pixels,
+        wh.hoist.pixels, hosp.cross.pixels, bath.vent.pixels]);
+    check('10. Markthalle Bogen/Awning, Muehlen Rad/Fluegel',
+      market.arcade.pixels > 0 && market.awning.pixels > 0 &&
+      water.wheel.pixels > 0 && wind.sails.pixels > 0 &&
+      windTower.sails.pixels > 0 && windSmock.sails.pixels > 0,
+      [market.arcade.pixels, market.awning.pixels,
+        water.wheel.pixels, wind.sails.pixels,
+        windTower.sails.pixels, windSmock.sails.pixels]);
+    const pal = T.palettes.get('p01');
+    const lut = T.buildLUT(pal);
+    let snowOk = true, snowInfo = [];
+    for (const c of all) {
+      const clear = lightRGBA(c, lut, { snow: false });
+      const snow = lightRGBA(c, lut, { snow: true });
+      if (T.hashBytes(clear) === T.hashBytes(snow)) snowOk = false;
+      let bad = 0, roofSnow = 0, groundSnow = 0;
+      for (let i = 0; i < c.ids.length; i++) {
+        const q = i * 4;
+        const diff = Math.abs(clear[q] - snow[q]) +
+          Math.abs(clear[q + 1] - snow[q + 1]) +
+          Math.abs(clear[q + 2] - snow[q + 2]);
+        if (!diff) continue;
+        const id = c.ids[i];
+        const nz = c.normals[i * 3 + 2];
+        if (id === 20) groundSnow++;
+        else if (id === 43 && nz > 0.20) roofSnow++;
+        else bad++;
+      }
+      if (bad || !roofSnow || !groundSnow) snowOk = false;
+      snowInfo.push([c.asset, c.rot, bad, roofSnow, groundSnow]);
+    }
+    check('11. Schnee nur Dach/Grund, alle Sprites veraendert',
+      snowOk && all.length > 0, snowInfo);
+    const p05 = T.palettes.get('p05');
+    const pa = T.hashBytes(lightRGBA(d1, T.buildLUT(pal), { snow: false }));
+    const pb = T.hashBytes(lightRGBA(d1, T.buildLUT(p05), { snow: false }));
+    check('12. Paletten erzeugen verschiedene RGBA-Hashes',
+      pa !== pb, [pa, pb]);
+    const seed1 = paint('town_hall', 0, 1);
+    const seed2 = paint('town_hall', 0, 2);
+    check('13. Seed veraendert Dach/Fenster deterministisch',
+      seed1.metrics.hash !== seed2.metrics.hash,
+      [seed1.metrics.hash, seed2.metrics.hash]);
+    const postRoles = rolesOf(wind, 'post_').concat(rolesOf(wind, 'tail_'));
+    const towerRoles = rolesOf(windTower, 'cap_');
+    const smockRoles = rolesOf(windSmock, 'gallery_')
+      .concat(rolesOf(windSmock, 'cap_'));
+    const millOk = wind.metrics.scene.variety === 'post' &&
+      windTower.metrics.scene.variety === 'tower' &&
+      windSmock.metrics.scene.variety === 'smock' &&
+      wind.footprint[0] === 4 && wind.footprint[1] === 4 &&
+      windTower.footprint[0] === 4 && windTower.footprint[1] === 4 &&
+      windSmock.footprint[0] === 6 && windSmock.footprint[1] === 6 &&
+      postRoles.length > 0 && towerRoles.length > 0 &&
+      smockRoles.length > 0 &&
+      rolesOf(wind, 'sail_').length > 0 &&
+      rolesOf(windTower, 'sail_').length > 0 &&
+      rolesOf(windSmock, 'sail_').length > 0 &&
+      rolesOf(windTower, 'fantail_').length > 0 &&
+      rolesOf(windSmock, 'fantail_').length > 0 &&
+      windSmock.metrics.scene.mill &&
+      windSmock.metrics.scene.mill.gallery;
+    check('14. Windmuehlen Bock/Turm/Smock, Kappe/Galerie/Segel', millOk,
+      [wind.metrics.scene.variety, windTower.metrics.scene.variety,
+        windSmock.metrics.scene.variety, postRoles.length,
+        towerRoles.length, smockRoles.length]);
+    const roundParts = rolesOf(windTower, 'wall_tower_round')
+      .concat(rolesOf(windTower, 'cap_cone'))
+      .concat(rolesOf(windTower, 'cap_ring'));
+    const smockCap = rolesOf(windSmock, 'cap_cone');
+    const smockGal = rolesOf(windSmock, 'gallery_deck');
+    const wheelTorus = rolesOf(water, 'wheel_torus');
+    const oldPyramid = rolesOf(windTower, 'roof_tower_south');
+    check('14a. Muehlen rund: Zylinder/Kegel/Torus, Octagon',
+      roundParts.length >= 24 && smockCap.length >= 8 &&
+      smockGal.length >= 8 && wheelTorus.length >= 8 &&
+      oldPyramid.length === 0,
+      [roundParts.length, smockCap.length, smockGal.length,
+        wheelTorus.length, oldPyramid.length]);
+    const tv = windTower.metrics.scene.faces_vnormal || {};
+    let vnCount = 0, vnBad = 0;
+    for (const fid of Object.keys(tv)) {
+      for (const arr of tv[fid]) {
+        if (!arr) continue;
+        vnCount++;
+        for (const n of arr) {
+          if (Math.abs(Math.hypot(n[0], n[1], n[2]) - 1) > 0.02) vnBad++;
+        }
+      }
+    }
+    check('14b. Glatte Normalen an Rundteilen',
+      vnCount > 0 && vnBad === 0, [vnCount, vnBad]);
+    const wheelParts = ['wheel_torus', 'wheel_spoke', 'wheel_paddle',
+      'wheel_axle', 'wheel_hub', 'wheel_support', 'wheel_bearing',
+      'wheel_wall_bearing'];
+    const wr = rolesOf(water, 'wheel_');
+    const raceRoles = rolesOf(water, 'race_');
+    const wheelOk = wheelParts.every(r => wr.some(x => x.indexOf(r) === 0)) &&
+      raceRoles.indexOf('race_water') >= 0 &&
+      water.water.pixels > 0 &&
+      water.metrics.scene.wheel &&
+      water.metrics.scene.wheel.axis === 'x' &&
+      water.metrics.scene.race &&
+      Math.abs(water.metrics.scene.wheel.z - 1.75) < 0.001;
+    check('15. Wasserrad Torus/Speichen/Schaufeln/Nabe + Gerinne',
+      wheelOk, [wr.length, raceRoles.length, water.water.pixels,
+        water.metrics.scene.wheel ? water.metrics.scene.wheel.axis : null]);
+    const dayC = paintTime('windmill_tower', 0, 0.5);
+    const nightC = paintTime('windmill_tower', 0, 0.0);
+    const duskC = paintTime('windmill_tower', 0, 0.75);
+    const dayRgba = lightRGBA(dayC, lut, { snow: false, time: 0.5 });
+    const nightRgba = lightRGBA(nightC, lut, { snow: false, time: 0.0 });
+    const duskRgba = lightRGBA(duskC, lut, { snow: false, time: 0.75 });
+    let daySum = 0, nightSum = 0, flowN = 0, winSum = 0, winN = 0;
+    for (let i = 0; i < dayC.width * dayC.height; i++) {
+      if (!dayC.index.data[i]) continue;
+      const q = i * 4;
+      daySum += dayRgba[q] + dayRgba[q + 1] + dayRgba[q + 2];
+      nightSum += nightRgba[q] + nightRgba[q + 1] + nightRgba[q + 2];
+      flowN++;
+      if (nightC.emissive[i]) {
+        winSum += nightRgba[q] + nightRgba[q + 1] + nightRgba[q + 2];
+        winN++;
+      }
+    }
+    const dayMean = flowN ? daySum / flowN : 0;
+    const nightMean = flowN ? nightSum / flowN : 1;
+    const winMean = winN ? winSum / winN : 0;
+    check('16. Tag/Nacht/Zeit, Nacht dunkler, Fensterlicht',
+      T.hashBytes(dayRgba) !== T.hashBytes(nightRgba) &&
+      T.hashBytes(dayRgba) !== T.hashBytes(duskRgba) &&
+      dayMean > nightMean && winMean > nightMean + 12,
+      [dayMean, nightMean, winMean,
+        T.hashBytes(dayRgba), T.hashBytes(nightRgba)]);
+    const normRgba = renderRGBA(dayC, {
+      normal: true, palette: 'p01', time: 0.5
+    });
+    let normBad = 0;
+    for (let i = 0; i < dayC.width * dayC.height; i++) {
+      if (!dayC.index.data[i]) continue;
+      const nx = dayC.normals[i * 3];
+      const ny = dayC.normals[i * 3 + 1];
+      const nz = dayC.normals[i * 3 + 2];
+      if (Math.abs(nx * nx + ny * ny + nz * nz - 1) > 0.05) normBad++;
+    }
+    check('17. Normal-View getrennt, Einheitsnormalen',
+      normBad === 0 &&
+      T.hashBytes(normRgba) !== T.hashBytes(dayRgba) &&
+      T.hashBytes(normRgba) === T.hashBytes(normalRGBA(dayC)),
+      [normBad, T.hashBytes(normRgba)]);
+    const sailSpecs = [
+      ['windmill_tower', windTower, 4],
+      ['windmill_smock', windSmock, 4],
+      ['windmill', wind, 4]
+    ];
+    let sailGridOk = true;
+    const sailGridInfo = [];
+    for (const spec of sailSpecs) {
+      const stock = rolesOf(spec[1], 'sail_stock').length;
+      const rute = rolesOf(spec[1], 'sail_rute').length;
+      const cloth = rolesOf(spec[1], 'sail_cloth').length;
+      const rail = rolesOf(spec[1], 'sail_rail').length;
+      const box = rolesOf(spec[1], 'sail_box').length;
+      if (stock < spec[2] || rute < spec[2] * 4 ||
+          cloth < spec[2] * 4 || rail < spec[2] || box !== 0) {
+        sailGridOk = false;
+      }
+      sailGridInfo.push([spec[0], stock, rute, cloth, rail, box]);
+    }
+    check('18. Segel als 4 Gitterrahmen: Stock/Ruten/Stoff, keine Boxfluegel',
+      sailGridOk, sailGridInfo);
+    const towerScene = windTower.metrics.scene;
+    const towerBlock = towerScene.blocks.find(b => b.name === 'tower');
+    const towerW = towerBlock.bbox[2] - towerBlock.bbox[0];
+    const towerH = towerBlock.z1 - towerBlock.z0;
+    const cap = towerScene.cap;
+    const stage = towerScene.stage;
+    const towerSail = towerScene.sails;
+    const r3 = v => Math.round(v * 1000) / 1000;
+    const towerPropOk =
+      Math.abs(towerH / towerW - 1.16) <= 0.06 &&
+      Math.abs(cap.half * 2 / towerW - 0.90) <= 0.05 &&
+      Math.abs(cap.eave * 2 / towerW - 1.00) <= 0.08 &&
+      Math.abs(cap.rise / (cap.eave * 2) - 0.40) <= 0.08 &&
+      Math.abs(towerSail.r * 2 / towerW - 2.50) <= 0.15 &&
+      Math.abs(stage.z / towerH - 0.60) <= 0.06 &&
+      rolesOf(windTower, 'gallery_deck').length >= 8 &&
+      rolesOf(windTower, 'gallery_post').length > 0 &&
+      rolesOf(windTower, 'sail_shaft').length > 0 &&
+      rolesOf(windTower, 'cap_ring').length >= 8 &&
+      windTower.door.pixels > 0 && windTower.windows.length > 0;
+    check('19. Turmwindmuehle: Hoehe/Kappe/Segel/Galerie/Windwelle',
+      towerPropOk,
+      [r3(towerH / towerW), r3(cap.half * 2 / towerW),
+        r3(cap.eave * 2 / towerW), r3(cap.rise / (cap.eave * 2)),
+        r3(towerSail.r * 2 / towerW), r3(stage.z / towerH),
+        windTower.door.pixels, windTower.windows.length]);
+    const bockScene = wind.metrics.scene;
+    const bockBlock = bockScene.blocks.find(b => b.name === 'buck');
+    const bockOk = rolesOf(wind, 'ladder_rail').length > 0 &&
+      rolesOf(wind, 'ladder_rung').length > 0 &&
+      rolesOf(wind, 'tail_pole').length > 0 &&
+      rolesOf(wind, 'post_').length > 0 &&
+      bockBlock.pitch <= 40 && bockBlock.rise < 1.75 &&
+      bockScene.sails.r < windSmock.metrics.scene.sails.r &&
+      bockScene.sails.orders === 4;
+    check('20. Bock: Trestle, Heckleiter, kompakte Kappe/Segel', bockOk,
+      [bockBlock.pitch, r3(bockBlock.rise), bockScene.sails.r,
+        rolesOf(wind, 'ladder_rung').length,
+        rolesOf(wind, 'tail_pole').length]);
+    const millLights = [
+      ['windmill_tower', windTower],
+      ['windmill_smock', windSmock],
+      ['windmill', wind]
+    ];
+    let lightOk = true;
+    const lightInfo = [];
+    for (const item of millLights) {
+      for (const rot of rots) {
+        const c = rot === 0 ? item[1] : paint(item[0], rot, 1);
+        const day = T.hashBytes(lightRGBA(c, lut,
+          { time: 0.5, snow: false }));
+        const night = T.hashBytes(lightRGBA(c, lut,
+          { time: 0.0, snow: false }));
+        const snow = T.hashBytes(lightRGBA(c, lut,
+          { time: 0.5, snow: true }));
+        const normal = T.hashBytes(normalRGBA(c));
+        if (c.sails.pixels <= 0 || day === night || day === snow ||
+            day === normal) {
+          lightOk = false;
+          lightInfo.push([item[0], rot, c.sails.pixels]);
+        }
+      }
+    }
+    check('21. Muehlen Tag/Nacht/Schnee/Normal in 4 Rotationen',
+      lightOk, lightInfo);
+    out.push(failed ? 'TOWN_ISO_FAILED ' + failed : 'TOWN_ISO_OK');
+    const pre = document.getElementById('selftest');
+    if (pre) {
+      pre.textContent = out.join('\n');
+      pre.className = failed ? 'bad' : 'ok';
+    }
+    window.TOWN_SELFTEST = out.join('\n');
+    return { failed: failed, text: out.join('\n') };
+  }
+
+  function bind() {
+    fillPalette();
+    const set = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v;
+    };
+    set('asset', state.asset);
+    set('rot', String(state.rot));
+    set('palette', state.palette);
+    set('seed', String(state.seed));
+    set('time', String(state.time));
+    set('zoom', String(state.zoom));
+    for (const key of ['snow', 'masks', 'onlyMask', 'grid', 'normal']) {
+      const el = document.getElementById(key);
+      if (el) el.checked = state[key];
+    }
+    const rerender = () => {
+      writeState();
+      paintSingle();
+    };
+    document.getElementById('asset').onchange = e => {
+      state.asset = e.target.value;
+      rerender();
+    };
+    document.getElementById('rot').onchange = e => {
+      state.rot = parseInt(e.target.value, 10) || 0;
+      rerender();
+    };
+    document.getElementById('palette').onchange = e => {
+      state.palette = e.target.value;
+      rerender();
+    };
+    document.getElementById('seed').oninput = e => {
+      state.seed = parseInt(e.target.value, 10) || 1;
+      rerender();
+    };
+    document.getElementById('time').onchange = e => {
+      state.time = num(e.target.value, 0.5);
+      rerender();
+    };
+    document.getElementById('zoom').onchange = e => {
+      state.zoom = num(e.target.value, 1.5);
+      rerender();
+    };
+    for (const key of ['snow', 'masks', 'onlyMask', 'grid', 'normal']) {
+      const el = document.getElementById(key);
+      if (el) el.onchange = e => {
+        state[key] = e.target.checked;
+        rerender();
+      };
+    }
+    document.getElementById('copy').onclick = () => {
+      navigator.clipboard.writeText(location.href);
+    };
+    document.getElementById('png').onclick = () => exportPng(false);
+    document.getElementById('idx').onclick = () => exportPng(true);
+    document.getElementById('json').onclick = exportJson;
+    document.getElementById('runTest').onclick = () => selftest();
+  }
+
+  function main() {
+    readState();
+    selftestMode = qs().get('selftest') === '1';
+    if (qs().get('shot') === '1') {
+      document.body.classList.add('shot');
+      paintSingle();
+      return;
+    }
+    bind();
+    paintSingle();
+    if (selftestMode) {
+      selftest();
+    } else {
+      const pre = document.getElementById('selftest');
+      if (pre) {
+        pre.textContent =
+          'Selbsttest: ?selftest=1 anhaengen oder Button druecken.';
+      }
+    }
+  }
+  main();
+})();
+</script>
+</body>
+</html>

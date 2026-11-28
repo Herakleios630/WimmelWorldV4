@@ -1,0 +1,42 @@
+{
+  "bad_alpha_px": 0,
+  "bad_id_px": 0,
+  "faces": {
+    "1": "wall_south",
+    "2": "wall_north",
+    "20": "ground",
+    "3": "wall_east",
+    "4": "wall_west",
+    "5": "roof_front",
+    "6": "roof_back",
+    "7": "gable_east",
+    "8": "gable_west"
+  },
+  "footprint": {
+    "h": 96.0,
+    "u": -96.0,
+    "v": -96.0,
+    "w": 192.0
+  },
+  "formula": "u=(x-y)*16, v=-(x+y)*8+9z, d=x+y+z",
+  "house": [
+    6,
+    6
+  ],
+  "projection": "iso",
+  "raw_bytes": 53480,
+  "roof": "gable_h",
+  "rotation": 180,
+  "scale": {
+    "height_px_per_unit": 9,
+    "tile_h": 16,
+    "tile_w": 32
+  },
+  "size": [
+    280,
+    191
+  ],
+  "storeys": 2,
+  "u0": -140,
+  "v0": -125
+}

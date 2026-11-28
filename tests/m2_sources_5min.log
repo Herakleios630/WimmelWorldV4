@@ -1,0 +1,171 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+M2 phase=build_start
+M2 phase=build_done ms=22062
+M2 phase=assign_done alive=10000 animals=300
+M2 phase=started tick=28800 animals=300
+M2 phase=warmup_done tick=28860
+M2 phase=heartbeat real_s=6.098217 tick=29299
+M2 phase=heartbeat real_s=9.15316 tick=29519
+M2 phase=heartbeat real_s=11.703385 tick=29702
+M2 phase=heartbeat real_s=14.52932 tick=29906
+M2 phase=heartbeat real_s=17.223154 tick=30100
+M2 phase=heartbeat real_s=20.804457 tick=30357
+M2 phase=heartbeat real_s=23.396803 tick=30544
+M2 phase=heartbeat real_s=25.638732 tick=30705
+M2 phase=heartbeat real_s=27.8452 tick=30864
+M2 window real_s=30.000062 sim_ticks=2160 expected=2160 progress_pct=100.0 clamped_us=0 events_window=173802 step_max_us=95328 due=0
+M2 sources_window real_s=30.000062 planned={ &"default": 147409, &"path": 363 } processed={ &"path": 1509, &"default": 146263 } usec={ &"path": 299834, &"default": 5397027 }
+M2 phase=heartbeat real_s=30.194648 tick=31034
+M2 phase=heartbeat real_s=32.721033 tick=31215
+M2 phase=heartbeat real_s=34.813507 tick=31366
+M2 phase=heartbeat real_s=37.096413 tick=31530
+M2 phase=heartbeat real_s=39.520973 tick=31705
+M2 phase=heartbeat real_s=42.429962 tick=31914
+M2 phase=heartbeat real_s=44.882899 tick=32091
+M2 phase=heartbeat real_s=47.62195 tick=32288
+M2 phase=heartbeat real_s=50.232241 tick=32476
+M2 phase=heartbeat real_s=52.757304 tick=32658
+M2 phase=heartbeat real_s=55.594756 tick=32862
+M2 phase=heartbeat real_s=58.081772 tick=33041
+M2 window real_s=60.000062 sim_ticks=4320 expected=4320 progress_pct=100.0 clamped_us=0 events_window=157151 step_max_us=67763 due=0
+M2 sources_window real_s=60.000062 planned={ &"default": 150150, &"path": 397 } processed={ &"path": 396, &"default": 150151 } usec={ &"path": 215437, &"default": 4612230 }
+M2 phase=heartbeat real_s=61.093706 tick=33258
+M2 phase=heartbeat real_s=64.081551 tick=33473
+M2 phase=heartbeat real_s=66.376264 tick=33639
+M2 phase=heartbeat real_s=68.776374 tick=33811
+M2 phase=heartbeat real_s=71.258797 tick=33990
+M2 phase=heartbeat real_s=74.192741 tick=34201
+M2 phase=heartbeat real_s=77.1206 tick=34412
+M2 phase=heartbeat real_s=79.345867 tick=34572
+M2 phase=heartbeat real_s=82.078688 tick=34769
+M2 phase=heartbeat real_s=85.612131 tick=35024
+M2 phase=heartbeat real_s=88.098229 tick=35203
+M2 window real_s=90.000149 sim_ticks=6480 expected=6480 progress_pct=100.0 clamped_us=0 events_window=157295 step_max_us=17031 due=0
+M2 sources_window real_s=90.000149 planned={ &"default": 150176, &"path": 567 } processed={ &"path": 566, &"default": 150177 } usec={ &"path": 513754, &"default": 4728472 }
+M2 phase=heartbeat real_s=90.639682 tick=35386
+M2 phase=heartbeat real_s=92.984126 tick=35554
+M2 phase=heartbeat real_s=95.342801 tick=35724
+M2 phase=heartbeat real_s=97.994412 tick=35915
+M2 phase=heartbeat real_s=100.705751 tick=36110
+M2 phase=heartbeat real_s=103.608841 tick=36319
+M2 phase=heartbeat real_s=106.349048 tick=36517
+M2 phase=heartbeat real_s=108.840607 tick=36696
+M2 phase=heartbeat real_s=111.192949 tick=36865
+M2 phase=heartbeat real_s=113.526144 tick=37033
+M2 phase=heartbeat real_s=116.262829 tick=37230
+M2 phase=heartbeat real_s=118.71929 tick=37407
+M2 window real_s=120.00055 sim_ticks=8640 expected=8640 progress_pct=100.0 clamped_us=0 events_window=157244 step_max_us=69266 due=0
+M2 sources_window real_s=120.00055 planned={ &"default": 150066, &"path": 573 } processed={ &"path": 570, &"default": 150069 } usec={ &"path": 538593, &"default": 4758046 }
+M2 phase=heartbeat real_s=121.071032 tick=37577
+M2 phase=heartbeat real_s=123.95682 tick=37784
+M2 phase=heartbeat real_s=126.416003 tick=37961
+M2 phase=heartbeat real_s=129.112372 tick=38156
+M2 phase=heartbeat real_s=131.526636 tick=38329
+M2 phase=heartbeat real_s=134.058058 tick=38512
+M2 phase=heartbeat real_s=136.591169 tick=38694
+M2 phase=heartbeat real_s=138.978539 tick=38866
+M2 phase=heartbeat real_s=141.668852 tick=39060
+M2 phase=heartbeat real_s=144.619945 tick=39272
+M2 phase=heartbeat real_s=147.62502 tick=39489
+M2 window real_s=150.002632 sim_ticks=10800 expected=10800 progress_pct=100.0 clamped_us=0 events_window=157729 step_max_us=67034 due=0
+M2 sources_window real_s=150.002632 planned={ &"default": 150323, &"path": 779 } processed={ &"path": 778, &"default": 150324 } usec={ &"path": 1008645, &"default": 4764970 }
+M2 phase=heartbeat real_s=151.261037 tick=39750
+M2 phase=heartbeat real_s=154.608287 tick=39991
+M2 phase=heartbeat real_s=158.056252 tick=40240
+M2 phase=heartbeat real_s=161.015572 tick=40453
+M2 phase=heartbeat real_s=164.342761 tick=40692
+M2 phase=heartbeat real_s=166.761301 tick=40866
+M2 phase=heartbeat real_s=169.173748 tick=41040
+M2 phase=heartbeat real_s=171.723852 tick=41224
+M2 phase=heartbeat real_s=174.192292 tick=41401
+M2 phase=heartbeat real_s=177.028458 tick=41606
+M2 trace_enabled real_s=180.002962
+M2 window real_s=180.002962 sim_ticks=12960 expected=12960 progress_pct=100.0 clamped_us=0 events_window=158485 step_max_us=22217 due=0
+M2 sources_window real_s=180.002962 planned={ &"default": 150363, &"path": 1522 } processed={ &"path": 1521, &"default": 150364 } usec={ &"path": 2216178, &"default": 4744555 }
+M2 phase=heartbeat real_s=180.295026 tick=41841
+M2 phase=heartbeat real_s=183.266751 tick=42055
+M2 phase=heartbeat real_s=185.817205 tick=42238
+M2 phase=heartbeat real_s=188.216847 tick=42411
+M2 phase=heartbeat real_s=190.890438 tick=42604
+M2 phase=heartbeat real_s=193.637921 tick=42801
+M2 phase=heartbeat real_s=197.388519 tick=43071
+M2 phase=heartbeat real_s=200.397935 tick=43288
+M2 phase=heartbeat real_s=203.136897 tick=43485
+M2 phase=heartbeat real_s=205.690189 tick=43669
+M2 phase=heartbeat real_s=208.30351 tick=43857
+M2 spike real_s=209.168308 step_ms=589.765 raw_ms=2.338 events=2106 kinds={ &"being": 2104, &"animal_wander": 2 }
+M2 trace reasons={ &"reevaluate": 2103, &"arrival": 1 } usec={ &"reevaluate": 521031, &"arrival": 160 } new_events={ &"reevaluate": 2103, &"arrival": 1 } sources={ &"default": 62, &"hunger": 2041, &"path": 1 } planned_samples={ &"path": [43944, 43944, 43944, 44025, 43932, 43933, 43932, 43930], &"hunger": [43921, 43921, 43921, 43921, 43921, 43921, 43921, 43921], &"default": [44064, 44035, 44086] } distinct_ids=2
+M2 spike real_s=209.759971 step_ms=1377.395 raw_ms=591.663 events=6267 kinds={ &"being": 6213, &"animal_wander": 53, &"animal_arrive": 1 }
+M2 trace reasons={ &"reevaluate": 3401, &"arrival": 2812 } usec={ &"reevaluate": 843241, &"arrival": 330097 } new_events={ &"reevaluate": 3401, &"arrival": 2812 } sources={ &"default": 1480, &"hunger": 1921, &"path": 2812 } planned_samples={ &"path": [43988, 43945, 44237, 43945, 43950, 43934, 43934, 43936], &"default": [44107, 44066, 44051, 44028, 44028, 44085, 44117, 44032] } distinct_ids=2
+M2 spike real_s=211.139606 step_ms=1381.909 raw_ms=1379.635 events=6101 kinds={ &"being": 6048, &"animal_wander": 49, &"animal_arrive": 4 }
+M2 trace reasons={ &"reevaluate": 1572, &"arrival": 4476 } usec={ &"reevaluate": 445156, &"arrival": 740030 } new_events={ &"reevaluate": 1572, &"arrival": 4476 } sources={ &"default": 1572, &"path": 4476 } planned_samples={ &"path": [43963, 43945, 44249, 43947, 43956, 43954, 43955, 43945], &"default": [44119, 44119, 44111, 44079, 44062, 44087, 44039, 44099] } distinct_ids=2
+M2 window real_s=211.139606 sim_ticks=15096 expected=15202 progress_pct=99.3027233258782 clamped_us=1471298 events_window=168201 step_max_us=1381909 due=0
+M2 sources_window real_s=211.139606 planned={ &"default": 144975, &"path": 12709, &"hunger": 3962 } processed={ &"path": 9093, &"default": 148591, &"hunger": 3962 } usec={ &"path": 3597365, &"default": 5152934, &"hunger": 989936 }
+M2 spike real_s=212.528625 step_ms=1083.2 raw_ms=1389.019 events=4929 kinds={ &"being": 4867, &"animal_wander": 59, &"animal_arrive": 3 }
+M2 trace reasons={ &"reevaluate": 1032, &"arrival": 3835 } usec={ &"reevaluate": 341006, &"arrival": 582987 } new_events={ &"reevaluate": 1032, &"arrival": 3835 } sources={ &"default": 1032, &"path": 3835 } planned_samples={ &"path": [43984, 44398, 44078, 43977, 43965, 43979, 43976, 43980], &"default": [44101, 44124, 44095, 44103, 44145, 44099, 44130, 44067] } distinct_ids=2
+M2 spike real_s=213.613946 step_ms=959.918 raw_ms=1085.321 events=3746 kinds={ &"being": 3701, &"animal_wander": 45 }
+M2 trace reasons={ &"reevaluate": 648, &"arrival": 3053 } usec={ &"reevaluate": 261251, &"arrival": 568797 } new_events={ &"reevaluate": 648, &"arrival": 3053 } sources={ &"default": 648, &"path": 3053 } planned_samples={ &"path": [43979, 43980, 44144, 44308, 43998, 44006, 44083, 43979], &"default": [44094, 44119, 44083, 44083, 44174, 44164, 44119, 44080] } distinct_ids=2
+M2 spike real_s=214.57588 step_ms=799.771 raw_ms=961.934 events=3152 kinds={ &"being": 3097, &"animal_wander": 55 }
+M2 trace reasons={ &"reevaluate": 556, &"arrival": 2541 } usec={ &"reevaluate": 214130, &"arrival": 473343 } new_events={ &"reevaluate": 556, &"arrival": 2541 } sources={ &"default": 556, &"path": 2541 } planned_samples={ &"path": [44014, 44014, 44001, 44011, 44012, 43997, 44258, 44003], &"default": [44131, 44117, 44177, 44115, 44165, 44115, 44127, 44127] } distinct_ids=2
+M2 spike real_s=215.377484 step_ms=736.917 raw_ms=801.604 events=2726 kinds={ &"being": 2671, &"animal_wander": 54, &"animal_arrive": 1 }
+M2 trace reasons={ &"reevaluate": 481, &"arrival": 2190 } usec={ &"reevaluate": 158696, &"arrival": 483352 } new_events={ &"reevaluate": 481, &"arrival": 2190 } sources={ &"default": 481, &"path": 2190 } planned_samples={ &"path": [44356, 44019, 44020, 44029, 44116, 44019, 44016, 44018], &"default": [44178, 44155, 44151, 44117, 44141, 44150, 44161, 44174] } distinct_ids=2
+M2 spike real_s=216.116285 step_ms=550.026 raw_ms=738.801 events=2521 kinds={ &"being": 2462, &"animal_wander": 53, &"animal_arrive": 6 }
+M2 trace reasons={ &"reevaluate": 660, &"arrival": 1802 } usec={ &"reevaluate": 124679, &"arrival": 337348 } new_events={ &"reevaluate": 660, &"arrival": 1802 } sources={ &"default": 660, &"path": 1802 } planned_samples={ &"path": [44043, 44041, 44044, 44045, 44053, 44054, 44052, 44052], &"default": [44192, 44192, 44187, 44221, 44185, 44136, 44179, 44147] } distinct_ids=2
+M2 spike real_s=216.668093 step_ms=425.936 raw_ms=551.808 events=2309 kinds={ &"being": 2256, &"animal_wander": 52, &"animal_arrive": 1 }
+M2 trace reasons={ &"reevaluate": 780, &"arrival": 1476 } usec={ &"reevaluate": 107485, &"arrival": 239651 } new_events={ &"reevaluate": 780, &"arrival": 1476 } sources={ &"default": 780, &"path": 1476 } planned_samples={ &"path": [44064, 44057, 44052, 44048, 44055, 44055, 44056, 44056], &"default": [44152, 44189, 44179, 44221, 44221, 44163, 44228, 44202] } distinct_ids=2
+M2 spike real_s=217.096056 step_ms=407.348 raw_ms=427.963 events=2359 kinds={ &"being": 2309, &"animal_wander": 47, &"animal_arrive": 3 }
+M2 trace reasons={ &"reevaluate": 956, &"arrival": 1353 } usec={ &"reevaluate": 118890, &"arrival": 210123 } new_events={ &"reevaluate": 956, &"arrival": 1353 } sources={ &"default": 956, &"path": 1353 } planned_samples={ &"path": [44070, 44069, 44069, 44067, 44072, 44074, 44073, 44073], &"default": [44190, 44175, 44173, 44168, 44171, 44219, 44255, 44220] } distinct_ids=2
+M2 spike real_s=217.50728 step_ms=429.97 raw_ms=411.224 events=2438 kinds={ &"being": 2379, &"animal_wander": 55, &"animal_arrive": 3, &"planner": 1 }
+M2 trace reasons={ &"arrival": 1393, &"reevaluate": 986 } usec={ &"arrival": 204148, &"reevaluate": 136963 } new_events={ &"arrival": 1393, &"reevaluate": 986 } sources={ &"path": 1393, &"default": 986 } planned_samples={ &"path": [44091, 44087, 44087, 44087, 44087, 44093, 44087, 44088], &"default": [44228, 44196, 44269, 44237, 44244, 44278, 44193, 44193] } distinct_ids=2
+M2 spike real_s=217.939091 step_ms=437.815 raw_ms=431.811 events=2429 kinds={ &"being": 2368, &"animal_wander": 58, &"animal_arrive": 3 }
+M2 trace reasons={ &"arrival": 1320, &"reevaluate": 1048 } usec={ &"arrival": 200447, &"reevaluate": 153590 } new_events={ &"arrival": 1320, &"reevaluate": 1048 } sources={ &"path": 1320, &"default": 1048 } planned_samples={ &"default": [44248, 44260, 44202, 44221, 44233, 44231, 44219, 44219], &"path": [44103, 44109, 44111, 44111, 44107, 44118, 44119, 44104] } distinct_ids=2
+M2 spike real_s=218.378827 step_ms=436.336 raw_ms=439.736 events=2463 kinds={ &"being": 2410, &"animal_wander": 49, &"animal_arrive": 4 }
+M2 trace reasons={ &"arrival": 1275, &"reevaluate": 1135 } usec={ &"arrival": 172593, &"reevaluate": 177333 } new_events={ &"arrival": 1275, &"reevaluate": 1135 } sources={ &"path": 1275, &"default": 1135 } planned_samples={ &"default": [44310, 44299, 44262, 44306, 44235, 44221, 44257, 44224], &"path": [44122, 44125, 44125, 44126, 44126, 44122, 44123, 44131] } distinct_ids=2
+M2 spike real_s=218.817053 step_ms=417.685 raw_ms=438.226 events=2315 kinds={ &"being": 2259, &"animal_wander": 55, &"animal_arrive": 1 }
+M2 trace reasons={ &"reevaluate": 1049, &"arrival": 1210 } usec={ &"reevaluate": 148326, &"arrival": 186812 } new_events={ &"reevaluate": 1049, &"arrival": 1210 } sources={ &"default": 1049, &"path": 1210 } planned_samples={ &"path": [44142, 44145, 44161, 44145, 44153, 44149, 44167, 44152], &"default": [44253, 44242, 44239, 44237, 44237, 44237, 44254, 44292] } distinct_ids=2
+M2 spike real_s=219.236642 step_ms=364.522 raw_ms=419.589 events=2081 kinds={ &"being": 2037, &"animal_wander": 44 }
+M2 trace reasons={ &"reevaluate": 1036, &"arrival": 1001 } usec={ &"reevaluate": 138778, &"arrival": 152636 } new_events={ &"reevaluate": 1036, &"arrival": 1001 } sources={ &"default": 1036, &"path": 1001 } planned_samples={ &"path": [44160, 44170, 44184, 44171, 44161, 44164, 44158, 44158], &"default": [44318, 44320, 44266, 44265, 44265, 44265, 44261, 44261] } distinct_ids=2
+M2 spike real_s=219.602952 step_ms=379.996 raw_ms=366.31 events=2084 kinds={ &"being": 2024, &"animal_wander": 55, &"animal_arrive": 5 }
+M2 trace reasons={ &"arrival": 918, &"reevaluate": 1106 } usec={ &"arrival": 157462, &"reevaluate": 143290 } new_events={ &"arrival": 918, &"reevaluate": 1106 } sources={ &"path": 918, &"default": 1106 } planned_samples={ &"default": [44363, 44293, 44291, 44291, 44290, 44290, 44289, 44289], &"path": [44185, 44190, 44189, 44195, 44195, 44200, 44190, 44187] } distinct_ids=2
+M2 spike real_s=219.984853 step_ms=343.046 raw_ms=381.901 events=1937 kinds={ &"being": 1878, &"animal_wander": 57, &"animal_arrive": 2 }
+M2 trace reasons={ &"arrival": 794, &"reevaluate": 1084 } usec={ &"arrival": 132936, &"reevaluate": 138230 } new_events={ &"arrival": 794, &"reevaluate": 1084 } sources={ &"path": 794, &"default": 1084 } planned_samples={ &"default": [44369, 44322, 44322, 44319, 44318, 44318, 44310, 44309], &"path": [44210, 44197, 44202, 44203, 44201, 44206, 44195, 44205] } distinct_ids=2
+M2 spike real_s=220.329875 step_ms=366.759 raw_ms=345.022 events=1817 kinds={ &"being": 1768, &"animal_wander": 48, &"animal_arrive": 1 }
+M2 trace reasons={ &"arrival": 776, &"reevaluate": 992 } usec={ &"arrival": 148913, &"reevaluate": 144556 } new_events={ &"arrival": 776, &"reevaluate": 992 } sources={ &"path": 776, &"default": 992 } planned_samples={ &"default": [44377, 44352, 44346, 44345, 44345, 44345, 44341, 44340], &"path": [44215, 44214, 44235, 44222, 44225, 44214, 44214, 44213] } distinct_ids=2
+M2 spike real_s=220.698631 step_ms=322.313 raw_ms=368.756 events=1713 kinds={ &"being": 1654, &"animal_wander": 56, &"animal_arrive": 3 }
+M2 trace reasons={ &"arrival": 640, &"reevaluate": 1014 } usec={ &"arrival": 132570, &"reevaluate": 122408 } new_events={ &"arrival": 640, &"reevaluate": 1014 } sources={ &"path": 640, &"default": 1014 } planned_samples={ &"default": [44379, 44360, 44424, 44415, 44375, 44371, 44369, 44369], &"path": [44243, 44245, 44254, 44252, 44246, 44320, 44244, 44238] } distinct_ids=2
+M2 spike real_s=221.022937 step_ms=315.332 raw_ms=324.306 events=1666 kinds={ &"being": 1614, &"animal_wander": 49, &"animal_arrive": 3 }
+M2 trace reasons={ &"arrival": 555, &"reevaluate": 1059 } usec={ &"arrival": 130588, &"reevaluate": 120816 } new_events={ &"arrival": 555, &"reevaluate": 1059 } sources={ &"path": 555, &"default": 1059 } planned_samples={ &"path": [44337, 44259, 44256, 44262, 44251, 44263, 44254, 44253], &"default": [44409, 44402, 44399, 44399, 44396, 44396, 44394, 44392] } distinct_ids=2
+M2 phase=heartbeat real_s=227.793354 tick=44743
+M2 phase=heartbeat real_s=231.285808 tick=44995
+M2 phase=heartbeat real_s=234.056019 tick=45194
+M2 phase=heartbeat real_s=237.380259 tick=45433
+M2 window real_s=240.011104 sim_ticks=16763 expected=17280 progress_pct=97.0081018518518 clamped_us=7187637 events_window=144439 step_max_us=1083200 due=0
+M2 sources_window real_s=240.011104 planned={ &"default": 111098, &"path": 28251 } processed={ &"path": 31868, &"default": 107481 } usec={ &"path": 6637402, &"default": 6936965 }
+M2 phase=heartbeat real_s=240.571847 tick=45663
+M2 phase=heartbeat real_s=243.830241 tick=45898
+M2 phase=heartbeat real_s=246.60435 tick=46098
+M2 phase=heartbeat real_s=249.613344 tick=46314
+M2 phase=heartbeat real_s=251.963676 tick=46483
+M2 phase=heartbeat real_s=254.060866 tick=46634
+M2 phase=heartbeat real_s=256.201633 tick=46789
+M2 phase=heartbeat real_s=258.626812 tick=46963
+M2 phase=heartbeat real_s=261.742102 tick=47187
+M2 phase=heartbeat real_s=264.210726 tick=47365
+M2 phase=heartbeat real_s=267.203069 tick=47581
+M2 window real_s=270.008586 sim_ticks=18923 expected=19440 progress_pct=97.3405349794239 clamped_us=7187637 events_window=158282 step_max_us=66260 due=0
+M2 sources_window real_s=270.008586 planned={ &"default": 150087, &"path": 1600 } processed={ &"path": 1600, &"default": 150087 } usec={ &"path": 2112766, &"default": 4703011 }
+M2 phase=heartbeat real_s=270.239803 tick=47799
+M2 phase=heartbeat real_s=273.004294 tick=47998
+M2 phase=heartbeat real_s=275.356577 tick=48168
+M2 phase=heartbeat real_s=277.641772 tick=48332
+M2 phase=heartbeat real_s=279.756127 tick=48484
+M2 phase=heartbeat real_s=282.493765 tick=48682
+M2 phase=heartbeat real_s=284.944534 tick=48858
+M2 phase=heartbeat real_s=287.837335 tick=49066
+M2 phase=heartbeat real_s=290.505954 tick=49258
+M2 phase=heartbeat real_s=292.897928 tick=49431
+M2 phase=heartbeat real_s=295.295738 tick=49603
+M2 phase=heartbeat real_s=297.588013 tick=49768
+M2 run speed=3 real_s=300.006536 sim_ticks=21082 expected_ticks=21600 progress_pct=97.6018518518518 backlog_ticks=518 events=1571826 max_events_advance=6267 iterations=62331 step_p50_us=2853 step_p95_us=10760 step_p99_us=13383 alive=10000 min_alive=10000 animals=300 min_animals=114 employed=10000 homeless=0 activity_work=9979 produced=6761 clamped_real_usec=7187637 last_step_end_usec=329817964 due_events=0 paused_seconds=0.0 event_usec_by_kind={  } system_usec={  } reason_usec={ &"arrival": 19194743, &"reevaluate": 51382662 } settle_profile={ "settle": 7071220, "wages": 1031267, "hunt": 390655, "slaughter": 267608, "resource_scan": 350690, "resource_scans": 780 } being_breakdown={ "desired": 24239512, "schedule": 16138351, "reevaluate": 38588662, "assign": 5361433, "sync": 4092639 } max_step_usec=1381909 max_step_at_s=211.139606 max_step_events=6101 max_step_kinds={ &"being": 6048, &"animal_wander": 49, &"animal_arrive": 4 } spike_count=32 path_calls=413074 path_usec=8862818 on_advance_usec=0 on_advance_by_system={  }
+M2 sources_total planned={ &"default": 1454718, &"path": 48335, &"hunger": 3962 } processed={ &"path": 49475, &"default": 1453578, &"hunger": 3962 } usec={ &"path": 19194743, &"default": 50392726, &"hunger": 989936 }

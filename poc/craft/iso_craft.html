@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Craft-ISO · L-Haus A5</title>
+<style>
+  :root { --bg:#15181d; --panel:#1e232b; --line:#2c333d; --fg:#d9dee6;
+          --mut:#8d98a7; --acc:#d9a24a; --ok:#79c07a; --bad:#d66; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:13px/1.45 Consolas, "Courier New", monospace; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line);
+           display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0; color:var(--acc); }
+  header .st { color:var(--mut); }
+  #banner { margin-left:auto; padding:3px 10px; border-radius:4px;
+            border:1px solid var(--line); color:var(--mut); font-weight:700; }
+  #banner.ok { color:var(--ok); border-color:#3f6b45; }
+  #banner.bad { color:var(--bad); border-color:#7a3a3a; }
+  main { display:flex; gap:16px; padding:16px; align-items:flex-start; }
+  .panel { background:var(--panel); border:1px solid var(--line);
+           border-radius:6px; padding:12px; }
+  #controls { width:250px; flex:0 0 auto; }
+  label { display:block; color:var(--mut); font-size:11px;
+          text-transform:uppercase; letter-spacing:.04em; margin:10px 0 3px; }
+  select, button { width:100%; background:#252b34; color:var(--fg);
+                   border:1px solid #3a424e; border-radius:4px; padding:6px 8px;
+                   font:inherit; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  .checks label { display:flex; gap:8px; align-items:center; margin:6px 0;
+                  color:var(--fg); text-transform:none; font-size:12px; }
+  .checks input { width:auto; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  #frame { background:
+      repeating-conic-gradient(#20252c 0% 25%, #262c35 0% 50%) 0 0/16px 16px;
+      border:1px solid var(--line); border-radius:6px; padding:10px;
+      display:inline-block; }
+  canvas { display:block; image-rendering:pixelated; }
+  #metrics { margin-top:10px; color:var(--mut); font-size:11px;
+             white-space:pre-wrap; overflow-wrap:anywhere; }
+  #side { width:330px; flex:0 0 auto; }
+  #selftest { white-space:pre-wrap; font-size:11px; color:var(--mut);
+              max-height:640px; overflow:auto; overflow-wrap:anywhere; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  input[type=range] { width:100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Craft-ISO · L-Haus A5</h1>
+  <span class="st">Laden 3×3 · Hof 3×3 · Haupt 6×3 · 10 Berufe · 4 Rotationen · Tag/Nacht · Schnee</span>
+  <span id="banner">CRAFT_ISO_CHECK</span>
+</header>
+<main>
+  <section class="panel" id="controls">
+    <label for="trade">Beruf</label>
+    <select id="trade"></select>
+    <label for="rot">Rotation</label>
+    <select id="rot">
+      <option value="0">0° (Laden/Hof sichtbar)</option>
+      <option value="90">90°</option>
+      <option value="180">180°</option>
+      <option value="270">270° (Laden/Hof sichtbar)</option>
+    </select>
+    <label for="style">Bauweise</label>
+    <select id="style">
+      <option value="fachwerk">Fachwerk</option>
+      <option value="stone">Stein</option>
+      <option value="wood">Holz</option>
+      <option value="mixed">Gemischt</option>
+    </select>
+    <label for="palette">Berufs-Palette</label>
+    <select id="palette"></select>
+    <label for="zoom">Zoom</label>
+    <select id="zoom">
+      <option>2</option><option>3</option><option selected>4</option>
+      <option>6</option><option>8</option>
+    </select>
+    <label for="time">Tageszeit <span id="timeOut">12.0 h</span></label>
+    <input id="time" type="range" min="0" max="24" step="0.25" value="12">
+    <label for="doy">Jahrestag <span id="doyOut">Tag 172</span></label>
+    <input id="doy" type="range" min="1" max="365" step="1" value="172">
+    <div class="checks">
+      <label><input type="checkbox" id="masks"> Face-IDs</label>
+      <label><input type="checkbox" id="normalView"> Normal Map</label>
+      <label><input type="checkbox" id="snow"> Schnee</label>
+      <label><input type="checkbox" id="fxFire"> Feuer / Glut</label>
+      <label><input type="checkbox" id="fxSmoke"> Rauch / Dampf</label>
+      <label><input type="checkbox" id="fxSparks"> Funken</label>
+      <label><input type="checkbox" id="animate" checked> Animation</label>
+    </div>
+    <label>Aktionen</label>
+    <button id="test">Selbsttest</button>
+    <button id="copy" style="margin-top:8px">Link kopieren</button>
+    <div class="row" style="margin-top:8px">
+      <button id="png">PNG</button>
+      <button id="json">JSON</button>
+    </div>
+  </section>
+
+  <section>
+    <div id="frame"><canvas id="view" width="320" height="230"></canvas></div>
+    <div id="metrics"></div>
+  </section>
+
+  <section class="panel" id="side">
+    <label>Selbsttest</label>
+    <div id="selftest">?</div>
+  </section>
+</main>
+
+<script src="../housekit/core.js"></script>
+<script src="../housekit/palettes.js"></script>
+<script src="craft_iso_data.js"></script>
+<script src="paint_craft_iso.js"></script>
+<script>
+(function () {
+  'use strict';
+  const img = HK.craftiso;
+  const CW = 320, CH = 230;
+  const state = {
+    trade: 'smithy', rot: 0, style: 'fachwerk', palette: 'p01', zoom: 4,
+    time: 12, doy: 172, snow: false, masks: false, normalView: false,
+    seed: 1, fx: null, animate: true
+  };
+  let current = null;
+  let currentKey = '';
+  let OX = 0, OY = 0;
+  const FX_KEYS = ['fire', 'smoke', 'sparks'];
+  const FX_IDS = { fire: 'fxFire', smoke: 'fxSmoke', sparks: 'fxSparks' };
+
+  function qs() { return new URLSearchParams(location.search); }
+
+  function readState() {
+    const q = qs();
+    const list = img.trades();
+    if (q.get('trade') && list.indexOf(q.get('trade')) >= 0) {
+      state.trade = q.get('trade');
+    }
+    if (q.get('rot') != null) state.rot = parseInt(q.get('rot'), 10) || 0;
+    if (q.get('style')) state.style = q.get('style');
+    state.palette = q.get('palette') || img.paletteFor(state.trade);
+    if (q.get('zoom')) state.zoom = parseInt(q.get('zoom'), 10) || 4;
+    if (q.get('time') != null) state.time = parseFloat(q.get('time')) || 12;
+    if (q.get('doy') != null) state.doy = parseInt(q.get('doy'), 10) || 172;
+    if (q.get('seed') != null) state.seed = parseInt(q.get('seed'), 10) || 1;
+    for (const key of ['snow', 'masks', 'normalView']) {
+      if (q.get(key) != null) state[key] = q.get(key) === '1';
+    }
+    state.fx = img.fxFor(state.trade);
+    for (const key of FX_KEYS) {
+      if (q.get(key) != null) state.fx[key] = q.get(key) === '1';
+    }
+    if (q.get('animate') != null) state.animate = q.get('animate') === '1';
+  }
+
+  function writeState() {
+    const q = new URLSearchParams();
+    q.set('trade', state.trade);
+    q.set('rot', String(state.rot));
+    q.set('style', state.style);
+    q.set('palette', state.palette);
+    q.set('zoom', String(state.zoom));
+    q.set('time', state.time.toFixed(2));
+    q.set('doy', String(state.doy));
+    q.set('seed', String(state.seed));
+    for (const key of ['snow', 'masks', 'normalView']) {
+      if (state[key]) q.set(key, '1');
+    }
+    for (const key of FX_KEYS) q.set(key, state.fx[key] ? '1' : '0');
+    q.set('animate', state.animate ? '1' : '0');
+    if (qs().get('selftest') === '1') q.set('selftest', '1');
+    history.replaceState(null, '', location.pathname + '?' + q.toString());
+  }
+
+  function offscreen(w, h, rgba) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+    return c;
+  }
+
+  function drawGrid(ctx, comp, ox, oy) {
+    const m = comp.metrics.scene;
+    const ids = comp.ids;
+    const w = comp.width, h = comp.height;
+    const u0 = m.u0, v0 = m.v0;
+    const project = (x, y) => [(x - y) * 16.0, -(x + y) * 8.0];
+    const put = (u, v, colour) => {
+      const ix = Math.round(u - u0) + ox;
+      const iy = Math.round((v0 + h) - v) + oy;
+      const px = ix - ox, py = iy - oy;
+      if (px < 0 || py < 0 || px >= w || py >= h) return;
+      const fid = ids[py * w + px];
+      if (fid !== 20 && fid !== 21) return;
+      ctx.fillStyle = colour;
+      ctx.fillRect(ix, iy, 1, 1);
+    };
+    const line = (x0, y0, x1, y1, colour) => {
+      const len = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
+      const steps = Math.ceil(len * 4);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const pt = project(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+        put(pt[0], pt[1], colour);
+      }
+    };
+    for (let k = -1; k <= 7; k++) {
+      line(k, -1, k, 7, 'rgba(38,54,34,.85)');
+      line(-1, k, 7, k, 'rgba(38,54,34,.85)');
+    }
+    for (const k of [0, 6]) {
+      line(k, -1, k, 7, 'rgba(150,220,140,.95)');
+      line(-1, k, 7, k, 'rgba(150,220,140,.95)');
+    }
+  }
+
+  function paint(now) {
+    const key = state.trade + '|' + state.rot + '|' + state.style + '|' +
+      state.seed + '|' + JSON.stringify(state.fx);
+    if (!current || key !== currentKey) {
+      current = img.paint({
+        trade: state.trade, rot: state.rot, style: state.style,
+        seed: state.seed, fx: state.fx
+      });
+      currentKey = key;
+    }
+    const pal = HK.palettes.get(state.palette);
+    const lut = HK.buildLUT(pal);
+    const w = current.width, h = current.height;
+    OX = Math.floor((CW - w) / 2);
+    OY = Math.floor((CH - h) / 2);
+    const phase = state.animate ? ((now || 0) * 0.001) : 0;
+    const rgba = state.normalView
+      ? img.normalRGBA(current)
+      : img.lightRGBA(current, lut, {
+        time: state.time, doy: state.doy, snow: state.snow, phase: phase,
+        fx: state.fx, seed: state.seed
+      });
+    const ctx = document.getElementById('view').getContext('2d');
+    ctx.clearRect(0, 0, CW, CH);
+    if (state.masks) {
+      ctx.drawImage(offscreen(w, h, rgba), OX, OY);
+      ctx.globalAlpha = 0.45;
+      ctx.drawImage(offscreen(w, h, img.maskRGBA(current)), OX, OY);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.drawImage(offscreen(w, h, rgba), OX, OY);
+    }
+    drawGrid(ctx, current, OX, OY);
+    if (!state.normalView && state.fx.smoke) {
+      const smoke = img.smokeRGBA(current, {
+        time: state.time, doy: state.doy, phase: phase,
+        fx: state.fx, seed: state.seed
+      });
+      ctx.drawImage(offscreen(w, h, smoke), OX, OY);
+    }
+    const c = document.getElementById('view');
+    c.style.width = (CW * state.zoom) + 'px';
+    c.style.height = (CH * state.zoom) + 'px';
+    showMetrics(pal, rgba, phase);
+    return rgba;
+  }
+
+  function showMetrics(pal, rgba, phase) {
+    const m = current.metrics;
+    const sun = img.sunFor(state.time, state.doy);
+    const dayPhase = sun.twi > 0.9 ? 'Tag' : (sun.twi < 0.1 ? 'Nacht' : 'Daemmerung');
+    const info = img.tradeInfo(state.trade) || {};
+    const puffs = img.smokePuffs(current, {
+      time: state.time, doy: state.doy, phase: phase,
+      fx: state.fx, seed: state.seed
+    });
+    const lines = [
+      'beruf       ' + state.trade + ' · ' + (info.name || ''),
+      'props       ' + (info.props || []).join(', '),
+      'shell       L-Haus 6x6 · Haupt 2 · Laden 1 · Hof 3x3',
+      'rot         ' + current.rot + '°  /  ' + current.style,
+      'palette     ' + pal.id + ' ' + pal.name,
+      'time        ' + state.time.toFixed(2) + ' h · ' + dayPhase +
+        ' · Fenster ' + (img.windowFactor(state.time, state.doy) * 100).toFixed(0) + ' %',
+      'fx          Feuer ' + (state.fx.fire ? 'an' : 'aus') +
+        ' · Rauch ' + (state.fx.smoke ? 'an' : 'aus') +
+        ' · Funken ' + (state.fx.sparks ? 'an' : 'aus'),
+      'feuer/rauch ' + m.firePixels + ' px · ' + puffs.length + ' Puffs · ' +
+        (state.animate ? 'Phase ' + phase.toFixed(2) : 'statisch'),
+      'sprite      ' + m.sprite.w + '×' + m.sprite.h + ' at ' + m.sprite.x + ',' + m.sprite.y,
+      'coverage    ' + (m.coverage * 100).toFixed(2) + ' % (' + m.painted + '/' + m.masked + ')',
+      'hof         ' + m.courtyard.ground + ' px frei · ' + m.courtyard.props +
+        ' px props · ' + (m.courtyard.free * 100).toFixed(0) + ' % frei',
+      'tuer/schild ' + m.door.pixels + ' px / ' + m.sign.pixels + ' px',
+      'faces       ' + JSON.stringify(m.faces),
+      'bands       ' + m.bands + ' · outline ' + current.outline + ' px',
+      'index hash  ' + m.hash.toString(16).padStart(8, '0'),
+      'rgba hash   ' + HK.hashBytes(rgba)
+    ];
+    document.getElementById('metrics').textContent = lines.join('\n');
+  }
+
+  function propHash(c, w) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < c.ids.length; i++) {
+      const fid = c.ids[i];
+      if (!((fid >= 33 && fid <= 46) || fid === 53 || fid === 55)) continue;
+      h = Math.imul(h ^ c.index.data[i], 16777619) >>> 0;
+    }
+    return h;
+  }
+
+  function selftest() {
+    const out = [];
+    let failed = 0;
+    const check = (name, ok, detail) => {
+      if (!ok) failed++;
+      out.push((ok ? 'PASS ' : 'FAIL ') + name +
+        (detail == null ? '' : ' :: ' + JSON.stringify(detail)));
+    };
+    const ts = img.trades();
+    const rots = [0, 90, 180, 270];
+    const get = (t, r) => img.paint({ trade: t, rot: r, style: 'fachwerk', seed: 1 });
+    check('1. zehn Berufe', ts.length === 10, ts);
+    let metaOk = true;
+    for (const t of ts) {
+      for (const r of rots) {
+        const m = img.tradeMeta(t, r);
+        if (!m) { metaOk = false; continue; }
+        if (m.parcel[0] !== 6 || m.parcel[1] !== 6 ||
+            m.courtyard[0] !== 3 || m.courtyard[1] !== 3 ||
+            m.main_storeys !== 2 || m.shop_storeys !== 1 ||
+            m.bad_alpha_px !== 0 || m.bad_id_px !== 0) metaOk = false;
+      }
+    }
+    check('2. L-Haus-Shell 6x6 / Haupt 2 / Laden 1 / Hof 3x3', metaOk, null);
+    let shellOk = true;
+    for (const t of ts) {
+      for (const r of rots) {
+        const c = get(t, r);
+        const f = c.metrics.faces;
+        if (!((f['1'] > 0 || f['2'] > 0) && (f['5'] > 0 || f['6'] > 0))) {
+          shellOk = false;
+        }
+      }
+    }
+    check('3. Shell in allen Rotationen erkannt', shellOk, null);
+    let propOk = true;
+    const propDetail = [];
+    for (const t of ts) {
+      const c = get(t, 0);
+      const info = img.tradeInfo(t) || {};
+      const sig = info.signature || [];
+      for (const fid of sig) {
+        if (!(c.metrics.faces[fid] > 0)) {
+          propOk = false;
+          propDetail.push(t + ':' + fid);
+        }
+      }
+    }
+    check('4. Hof-Props je Beruf vorhanden', propOk, propDetail);
+    let courtOk = true;
+    const courtDetail = [];
+    for (const t of ts) {
+      for (const r of [0, 270]) {
+        const c = get(t, r);
+        const cw = c.metrics.courtyard;
+        if (!(cw.ground > 80 && cw.props > 0 && cw.free > 0.30)) {
+          courtOk = false;
+          courtDetail.push([t, r, cw.ground, cw.props, cw.free]);
+        }
+      }
+    }
+    check('5. Hof frei + Props sichtbar', courtOk, courtDetail);
+    let doorOk = true;
+    let signOk = true;
+    for (const t of ts) {
+      for (const r of [0, 270]) {
+        const c = get(t, r);
+        if (!(c.metrics.door.pixels > 0)) doorOk = false;
+        if (!(c.metrics.sign.pixels > 10)) signOk = false;
+      }
+    }
+    check('6. Tuer Strasse/Hof sichtbar', doorOk, null);
+    check('7. Schild am Shop sichtbar', signOk, null);
+    const signHashes = ts.map(t => get(t, 0).metrics.sign.hash);
+    check('8. Schild je Beruf verschieden',
+      new Set(signHashes).size === ts.length, signHashes.length);
+    const propHashes = ts.map(t => propHash(get(t, 0), 0));
+    check('9. Hof-Props je Beruf verschieden',
+      new Set(propHashes).size === ts.length, propHashes.length);
+    let rotOk = true;
+    const rotDetail = [];
+    for (const t of ts) {
+      const hs = rots.map(r => get(t, r).metrics.hash);
+      if (new Set(hs).size !== 4) { rotOk = false; rotDetail.push(t); }
+    }
+    check('10. vier Rotationen je Beruf', rotOk, rotDetail);
+    let normOk = true, southOk = true, roofOk = true;
+    for (const t of ts) {
+      for (const r of rots) {
+        const c = get(t, r);
+        for (let i = 0; i < c.ids.length; i++) {
+          if (!c.ids[i]) continue;
+          const nx = c.normals[i * 3], ny = c.normals[i * 3 + 1];
+          const nz = c.normals[i * 3 + 2];
+          const l = Math.hypot(nx, ny, nz);
+          if (Math.abs(l - 1) > 0.02) normOk = false;
+          if (r === 0 && c.ids[i] === 1 && ny < 0.9) southOk = false;
+          if ((c.ids[i] === 5 || c.ids[i] === 6) && nz <= 0.1) roofOk = false;
+        }
+      }
+    }
+    check('11. Normalen normiert', normOk, null);
+    check('12. Suedwand +y / Daecher +z', southOk && roofOk, null);
+    let snowOk = true;
+    let timeOk = true;
+    for (const t of ts) {
+      const c = get(t, 0);
+      const lut = HK.buildLUT(HK.palettes.get(img.paletteFor(t)));
+      const clear = HK.hashBytes(img.lightRGBA(c, lut,
+        { time: 12, doy: 172, snow: false, phase: 0 }));
+      const snowed = HK.hashBytes(img.lightRGBA(c, lut,
+        { time: 12, doy: 172, snow: true, phase: 0 }));
+      const night = HK.hashBytes(img.lightRGBA(c, lut,
+        { time: 23, doy: 172, snow: false, phase: 0 }));
+      if (clear === snowed) snowOk = false;
+      if (clear === night) timeOk = false;
+    }
+    check('13. Schnee veraendert alle Berufe', snowOk, null);
+    check('14. Tag/Nacht verschieden', timeOk, null);
+    check('15. Fensterlicht nachts',
+      img.windowFactor(20, 172) > 0.5 && img.windowFactor(12, 172) === 0,
+      [img.windowFactor(20, 172), img.windowFactor(12, 172)]);
+    let detOk = true;
+    for (const t of ts) {
+      for (const r of rots) {
+        if (get(t, r).metrics.hash !== get(t, r).metrics.hash) detOk = false;
+      }
+    }
+    check('16. Determinismus', detOk, null);
+    const pals = HK.palettes.list();
+    const smithy = get('smithy', 0);
+    const ph = pals.map(p => HK.hashBytes(img.lightRGBA(smithy,
+      HK.buildLUT(p), { time: 12, doy: 172, phase: 0 })));
+    check('17. Paletten verschieden',
+      new Set(ph).size === pals.length, [ph.length, new Set(ph).size]);
+    const nrm = img.normalRGBA(smithy);
+    check('18. Normal-View RGBA',
+      nrm.length === smithy.width * smithy.height * 4, nrm.length);
+    let covOk = true, bandsOk = true, spriteOk = true;
+    for (const t of ts) {
+      for (const r of rots) {
+        const c = get(t, r);
+        if (c.metrics.coverage < 0.99) covOk = false;
+        if (c.metrics.bands < 6) bandsOk = false;
+        if (c.metrics.sprite.w < 150 || c.metrics.sprite.h < 100) spriteOk = false;
+      }
+    }
+    check('19. Deckung + Baender + Sprite', covOk && bandsOk && spriteOk, null);
+    check('20. Footprint 6x6',
+      ts.every(t => {
+        const m = img.tradeMeta(t, 0);
+        return m.parcel[0] === 6 && m.parcel[1] === 6;
+      }), null);
+    const fireTrades = ['smithy', 'bakery', 'pottery'];
+    let fireOk = true;
+    const fireDetail = [];
+    for (const t of fireTrades) {
+      const c = get(t, 0);
+      let em = 0;
+      for (let i = 0; i < c.emissive.length; i++) {
+        if (c.emissive[i] === 2) em++;
+      }
+      if (!(c.metrics.firePixels > 0 && em > 0 && c.metrics.effects.fire)) {
+        fireOk = false;
+      }
+      fireDetail.push([t, c.metrics.firePixels, em]);
+    }
+    check('21. Feuer/Glut-Pixel je Feuerberuf', fireOk, fireDetail);
+    const fireComp = get('smithy', 0);
+    const fireLut = HK.buildLUT(HK.palettes.get(img.paletteFor('smithy')));
+    const firePix = [];
+    for (let i = 0; i < fireComp.emissive.length; i++) {
+      if (fireComp.emissive[i] === 2) firePix.push(i);
+    }
+    const fireBox = img.bboxIndices(firePix, fireComp.width);
+    const fireRegion = (phase) => {
+      const rgba = img.lightRGBA(fireComp, fireLut, {
+        time: 12, doy: 172, phase: phase, snow: false,
+        fx: img.fxFor('smithy'), seed: 1
+      });
+      const x0 = Math.max(0, fireBox.x0 - 8);
+      const x1 = Math.min(fireComp.width - 1, fireBox.x1 + 8);
+      const y0 = Math.max(0, fireBox.y0 - 12);
+      const y1 = Math.min(fireComp.height - 1, fireBox.y1 + 3);
+      let h = 2166136261 >>> 0;
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const q = (y * fireComp.width + x) * 4;
+          for (let k = 0; k < 4; k++) {
+            h = Math.imul(h ^ rgba[q + k], 16777619) >>> 0;
+          }
+        }
+      }
+      return h;
+    };
+    const fireA = fireRegion(0);
+    const fireB = fireRegion(2.4);
+    check('22. Feuer/Funken/Glut animiert', fireA !== fireB, [fireA, fireB]);
+    const smokeAt = (phase) => img.smokeRGBA(fireComp, {
+      time: 12, doy: 172, phase: phase, fx: img.fxFor('smithy'), seed: 1
+    });
+    const smokeA = HK.hashBytes(smokeAt(1.3));
+    const smokeB = HK.hashBytes(smokeAt(1.3));
+    const smokeC = HK.hashBytes(smokeAt(2.1));
+    check('23. Rauch deterministisch',
+      smokeA === smokeB && smokeA !== smokeC, [smokeA, smokeB, smokeC]);
+    const dayCol = img.puffColour(0.35, -0.25,
+      img.lightFor(img.sunFor(12, 172)));
+    const nightCol = img.puffColour(0.35, -0.25,
+      img.lightFor(img.sunFor(23, 172)));
+    check('24. Rauchfarbe Tag/Nacht',
+      dayCol.join() !== nightCol.join() && nightCol[0] < dayCol[0],
+      [dayCol, nightCol]);
+    const fxOff = img.lightRGBA(fireComp, fireLut, {
+      time: 12, doy: 172, phase: 1.2, snow: false,
+      fx: { fire: false, sparks: false, smoke: false }, seed: 1
+    });
+    const fxOn = img.lightRGBA(fireComp, fireLut, {
+      time: 12, doy: 172, phase: 1.2, snow: false,
+      fx: img.fxFor('smithy'), seed: 1
+    });
+    const smokeOff = img.smokeRGBA(fireComp, {
+      time: 21, doy: 172, phase: 1.2,
+      fx: { smoke: false }, seed: 1
+    });
+    let smokeOffAny = false;
+    for (let i = 3; i < smokeOff.length; i += 4) {
+      if (smokeOff[i]) { smokeOffAny = true; break; }
+    }
+    check('25. Feuer/Rauch pro Beruf schaltbar',
+      HK.hashBytes(fxOn) !== HK.hashBytes(fxOff) && !smokeOffAny &&
+      img.fxFor('smithy').fire && !img.fxFor('weaving').fire &&
+      img.fxFor('brewery').steam,
+      [HK.hashBytes(fxOn), HK.hashBytes(fxOff)]);
+    let smokeOk = true;
+    const smokeDetail = [];
+    for (const t of ts) {
+      const c = get(t, 0);
+      const anchors = (c.metrics.scene.smoke_px || []).length;
+      const buf = img.smokeRGBA(c, {
+        time: 12, doy: 172, phase: 1.1, fx: img.fxFor(t), seed: 1
+      });
+      let any = false;
+      for (let i = 3; i < buf.length; i += 4) {
+        if (buf[i]) { any = true; break; }
+      }
+      if (!(anchors > 0 && any && c.metrics.effects.smoke)) {
+        smokeOk = false;
+        smokeDetail.push(t);
+      }
+    }
+    check('26. Schornsteinrauch je Beruf', smokeOk, smokeDetail);
+    const fireMean = (hour) => {
+      const rgba = img.lightRGBA(fireComp, fireLut, {
+        time: hour, doy: 172, phase: 1.4, snow: false,
+        fx: img.fxFor('smithy'), seed: 1
+      });
+      let sum = 0;
+      for (const i of firePix) {
+        sum += rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2];
+      }
+      return sum / Math.max(1, firePix.length);
+    };
+    const fireDay = fireMean(12);
+    const fireNight = fireMean(23);
+    check('27. Glut abends/nachts sichtbar', fireNight > fireDay,
+      [fireDay, fireNight]);
+    out.push(failed ? 'CRAFT_ISO_FAILED ' + failed : 'CRAFT_ISO_OK');
+    const pre = document.getElementById('selftest');
+    pre.textContent = out.join('\n');
+    pre.className = failed ? 'bad' : 'ok';
+    const banner = document.getElementById('banner');
+    banner.textContent = failed ? 'CRAFT_ISO_FAILED ' + failed : 'CRAFT_ISO_OK';
+    banner.className = failed ? 'bad' : 'ok';
+    document.title = failed ? 'CRAFT_ISO_FAILED' : 'CRAFT_ISO_OK';
+    return { failed, text: out.join('\n') };
+  }
+
+  function download(name, url) {
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function exportPng() {
+    const w = current.width, h = current.height;
+    const lut = HK.buildLUT(HK.palettes.get(state.palette));
+    const phase = state.animate ? (performance.now() * 0.001) : 0;
+    const rgba = state.normalView
+      ? img.normalRGBA(current)
+      : img.lightRGBA(current, lut, {
+        time: state.time, doy: state.doy, snow: state.snow, phase: phase,
+        fx: state.fx, seed: state.seed
+      });
+    const c = offscreen(w, h, rgba);
+    if (!state.normalView && state.fx.smoke) {
+      const smoke = img.smokeRGBA(current, {
+        time: state.time, doy: state.doy, phase: phase,
+        fx: state.fx, seed: state.seed
+      });
+      c.getContext('2d').drawImage(offscreen(w, h, smoke), 0, 0);
+    }
+    download('craft_' + state.trade + '_' + current.rot + '.png',
+      c.toDataURL('image/png'));
+  }
+
+  function exportJson() {
+    const m = current.metrics;
+    const payload = {
+      version: 'v5-craft-l-iso/1', trade: state.trade, rot: current.rot,
+      style: current.style, palette: state.palette, time: state.time,
+      doy: state.doy, snow: state.snow, sprite: m.sprite,
+      coverage: m.coverage, faces: m.faces, bands: m.bands,
+      courtyard: m.courtyard, door: m.door, sign: m.sign,
+      fx: m.effects, index_hash: m.hash
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)],
+      { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    download('craft_' + state.trade + '_' + current.rot + '.json', url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function bind() {
+    const tradeSel = document.getElementById('trade');
+    for (const t of img.trades()) {
+      const info = img.tradeInfo(t);
+      const o = document.createElement('option');
+      o.value = t;
+      o.textContent = t + ' · ' + (info ? info.name : t);
+      tradeSel.appendChild(o);
+    }
+    const pal = document.getElementById('palette');
+    for (const p of HK.palettes.list()) {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.id + ' · ' + p.name;
+      pal.appendChild(o);
+    }
+    const set = (id, v) => { document.getElementById(id).value = v; };
+    set('trade', state.trade);
+    set('rot', String(state.rot));
+    set('style', state.style);
+    set('palette', state.palette);
+    set('zoom', String(state.zoom));
+    set('time', String(state.time));
+    set('doy', String(state.doy));
+    document.getElementById('timeOut').textContent = state.time.toFixed(1) + ' h';
+    document.getElementById('doyOut').textContent = 'Tag ' + state.doy;
+    for (const key of ['snow', 'masks', 'normalView']) {
+      document.getElementById(key).checked = state[key];
+    }
+    const syncFx = () => {
+      for (const key of FX_KEYS) {
+        document.getElementById(FX_IDS[key]).checked = !!state.fx[key];
+      }
+      document.getElementById('animate').checked = state.animate;
+    };
+    syncFx();
+    const rerender = () => { writeState(); paint(performance.now()); };
+    tradeSel.onchange = e => {
+      state.trade = e.target.value;
+      state.palette = img.paletteFor(state.trade);
+      state.fx = img.fxFor(state.trade);
+      set('palette', state.palette);
+      syncFx();
+      rerender();
+    };
+    document.getElementById('rot').onchange = e => {
+      state.rot = parseInt(e.target.value, 10) || 0; rerender();
+    };
+    document.getElementById('style').onchange = e => {
+      state.style = e.target.value; rerender();
+    };
+    pal.onchange = e => { state.palette = e.target.value; rerender(); };
+    document.getElementById('zoom').onchange = e => {
+      state.zoom = parseInt(e.target.value, 10) || 4; rerender();
+    };
+    document.getElementById('time').oninput = e => {
+      state.time = parseFloat(e.target.value) || 0;
+      document.getElementById('timeOut').textContent = state.time.toFixed(1) + ' h';
+      rerender();
+    };
+    document.getElementById('doy').oninput = e => {
+      state.doy = parseInt(e.target.value, 10) || 172;
+      document.getElementById('doyOut').textContent = 'Tag ' + state.doy;
+      rerender();
+    };
+    for (const key of ['snow', 'masks', 'normalView']) {
+      document.getElementById(key).onchange = e => {
+        state[key] = e.target.checked; rerender();
+      };
+    }
+    for (const key of FX_KEYS) {
+      document.getElementById(FX_IDS[key]).onchange = e => {
+        state.fx[key] = e.target.checked; rerender();
+      };
+    }
+    document.getElementById('animate').onchange = e => {
+      state.animate = e.target.checked; rerender();
+    };
+    document.getElementById('test').onclick = () => {
+      selftest();
+      paint(0);
+    };
+    document.getElementById('copy').onclick = () => {
+      navigator.clipboard.writeText(location.href);
+    };
+    document.getElementById('png').onclick = exportPng;
+    document.getElementById('json').onclick = exportJson;
+  }
+
+  function tick(now) {
+    paint(now);
+    requestAnimationFrame(tick);
+  }
+
+  function main() {
+    readState();
+    bind();
+    paint(performance.now());
+    if (qs().get('selftest') === '1') {
+      selftest();
+      paint(0);
+    } else {
+      requestAnimationFrame(tick);
+    }
+  }
+
+  main();
+})();
+</script>
+</body>
+</html>

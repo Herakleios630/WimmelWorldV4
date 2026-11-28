@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>L-Haus ISO · Index-Painter</title>
+<style>
+  :root { --bg:#15181d; --panel:#1e232b; --line:#2c333d; --fg:#d9dee6;
+          --mut:#8d98a7; --acc:#d9a24a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:13px/1.45 Consolas, "Courier New", monospace; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line);
+           display:flex; gap:16px; align-items:baseline; }
+  header h1 { font-size:15px; margin:0; color:var(--acc); }
+  header .st { color:var(--mut); }
+  main { display:flex; gap:16px; padding:16px; align-items:flex-start; }
+  .panel { background:var(--panel); border:1px solid var(--line);
+           border-radius:6px; padding:12px; }
+  #controls { width:240px; flex:0 0 auto; }
+  label { display:block; color:var(--mut); font-size:11px;
+          text-transform:uppercase; letter-spacing:.04em; margin:10px 0 3px; }
+  select, button { width:100%; background:#252b34; color:var(--fg);
+                   border:1px solid #3a424e; border-radius:4px; padding:6px 8px;
+                   font:inherit; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  .checks label { display:flex; gap:8px; align-items:center; margin:6px 0;
+                  color:var(--fg); text-transform:none; font-size:12px; }
+  .checks input { width:auto; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  #frame { background:
+      repeating-conic-gradient(#20252c 0% 25%, #262c35 0% 50%) 0 0/16px 16px;
+      border:1px solid var(--line); border-radius:6px; padding:10px;
+      display:inline-block; }
+  canvas { display:block; image-rendering:pixelated; }
+  #metrics { margin-top:10px; color:var(--mut); font-size:11px;
+             white-space:pre-wrap; }
+  #side { width:250px; flex:0 0 auto; }
+  #selftest { white-space:pre-wrap; font-size:11px; color:var(--mut);
+              max-height:420px; overflow:auto; }
+  .ok { color:#79c07a; } .bad { color:#d66; }
+</style>
+</head>
+<body>
+<header>
+  <h1>L-Haus ISO · Index-Painter</h1>
+  <span class="st">2:1 Diamant · Laden 3×3 · Hof 3×3 · 1 Tile = 32×16 px</span>
+</header>
+<main>
+  <section class="panel" id="controls">
+    <label for="rot">Rotation</label>
+    <select id="rot">
+      <option value="0">0° (Laden/Hof sichtbar)</option>
+      <option value="90">90°</option>
+      <option value="180">180°</option>
+      <option value="270">270° (Laden/Hof sichtbar)</option>
+    </select>
+    <label for="style">Bauweise</label>
+    <select id="style">
+      <option value="fachwerk">Fachwerk</option>
+      <option value="stone">Stein</option>
+      <option value="wood">Holz</option>
+      <option value="mixed">Gemischt</option>
+    </select>
+    <label for="palette">Palette</label>
+    <select id="palette"></select>
+    <label for="zoom">Zoom</label>
+    <select id="zoom">
+      <option>2</option><option>3</option><option selected>4</option>
+      <option>6</option><option>8</option>
+    </select>
+    <label for="time">Tageszeit <span id="timeOut">12.0 h</span></label>
+    <input id="time" type="range" min="0" max="24" step="0.25" value="12"
+           style="width:100%">
+    <label for="doy">Jahrestag <span id="doyOut">Tag 172</span></label>
+    <input id="doy" type="range" min="1" max="365" step="1" value="172"
+           style="width:100%">
+    <div class="checks">
+      <label><input type="checkbox" id="grid"> Bodengitter</label>
+      <label><input type="checkbox" id="masks"> Face-IDs</label>
+      <label><input type="checkbox" id="onlyMask"> nur Maske</label>
+      <label><input type="checkbox" id="smoke" checked> Rauch</label>
+      <label><input type="checkbox" id="normalView"> Normal Map</label>
+      <label><input type="checkbox" id="snow"> Schnee</label>
+    </div>
+    <label>Aktionen</label>
+    <button id="copy">Link kopieren</button>
+    <div class="row" style="margin-top:8px">
+      <button id="png">PNG</button>
+      <button id="idx">Index-PNG</button>
+    </div>
+    <button id="json" style="margin-top:8px">JSON</button>
+  </section>
+
+  <section>
+    <div id="frame"><canvas id="view" width="300" height="210"></canvas></div>
+    <div id="metrics"></div>
+  </section>
+
+  <section class="panel" id="side">
+    <label>Selbsttest</label>
+    <div id="selftest">?</div>
+  </section>
+</main>
+
+<script src="../_pipeline/pipeline.js?v=1"></script>
+<script src="core.js"></script>
+<script src="palettes.js"></script>
+<script src="blockout/l_iso_data.js?v=25"></script>
+<script src="paint_l_iso.js?v=25"></script>
+<script src="iso_l.js?v=25"></script>
+</body>
+</html>

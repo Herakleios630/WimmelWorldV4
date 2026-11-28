@@ -1,0 +1,25 @@
+{
+  "id": "aurora",
+  "name": "Aurora",
+  "order": 0,
+  "color": [0.32, 0.48, 0.80],
+  "alignment": "good",
+  "species_id": "human",
+  "political_traits": ["mercantile", "agrarian", "communal", "scholarly", "defensive"],
+  "hunt_preference": "deer",
+  "stats": {
+    "aggression": 0.4,
+    "intelligence": 0.7,
+    "fertility": 1.0,
+    "industriousness": 0.65,
+    "sociability": 0.75,
+    "wanderlust": 0.5
+  },
+  "settlements": {
+    "city_count": 1,
+    "village_count": 2,
+    "village_specialties": ["farm", "wood"]
+  },
+  "military": {"max_army": 30.0, "ranged_ratio": 0.33},
+  "economy": {"trade_bonus": 0.15, "food_focus": 0.25}
+}

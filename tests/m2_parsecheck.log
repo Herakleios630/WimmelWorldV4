@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+M2 phase=build_start
+M2 phase=build_done ms=23841
+M2 phase=assign_done alive=10000 animals=300
+M2 phase=started tick=28800 animals=300
+M2 phase=warmup_done tick=28800
+M2 spike real_s=0.000003 step_ms=7302.874 raw_ms=0.003 events=10000 kinds={ &"being": 10000 }
+M2 run speed=3 real_s=7.304914 sim_ticks=0 expected_ticks=525 progress_pct=0.0 backlog_ticks=525 events=10000 max_events_advance=10000 iterations=1 step_p50_us=7302874 step_p95_us=7302874 step_p99_us=7302874 alive=10000 min_alive=999999 animals=300 min_animals=999999 employed=10000 homeless=0 activity_work=9987 produced=0 clamped_real_usec=0 last_step_end_usec=32711829 due_events=0 paused_seconds=0.0 event_usec_by_kind={  } system_usec={  } reason_usec={ &"start": 6994289 } settle_profile={ "settle": 8445, "wages": 0, "hunt": 0, "slaughter": 0, "resource_scan": 0, "resource_scans": 0 } being_breakdown={ "desired": 85640, "schedule": 133131, "reevaluate": 6800859, "assign": 6653325, "sync": 21964 } max_step_usec=7302874 max_step_at_s=0.000003 max_step_events=10000 max_step_kinds={ &"being": 10000 } spike_count=1 path_calls=9994 path_usec=5011560 on_advance_usec=0 on_advance_by_system={  }
+M2 sources_total planned={ &"path": 9994, &"default": 6 } processed={ &"on_start": 10000 } usec={ &"on_start": 6994289 }

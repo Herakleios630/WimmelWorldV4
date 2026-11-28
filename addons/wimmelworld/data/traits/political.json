@@ -1,0 +1,66 @@
+[
+  {
+    "id": "mercantile",
+    "name": "Handelsgeist",
+    "category": "politics",
+    "description": "Handel und Einfluss durch Vertraege sind wichtig.",
+    "modifiers": {"trade_influence": 0.5, "influence_gain": 0.1},
+    "grants_decrees": ["trade_pact"]
+  },
+  {
+    "id": "agrarian",
+    "name": "Bodenverbunden",
+    "category": "politics",
+    "description": "Landwirtschaft und Nahrungssicherheit praegen die Politik.",
+    "modifiers": {"food_bonus": 0.1, "fertility": 0.05},
+    "grants_decrees": []
+  },
+  {
+    "id": "martial",
+    "name": "Kriegerisch",
+    "category": "politics",
+    "description": "Milit\u00e4r und Armee genie\u00dfen hohe Priorit\u00e4t.",
+    "modifiers": {"army_bonus": 0.2, "aggression": 0.15},
+    "grants_decrees": ["conscription"]
+  },
+  {
+    "id": "communal",
+    "name": "Gemeinschaftlich",
+    "category": "politics",
+    "description": " Zusammenhalt und Moral der Gemeinschaft z\u00e4hlen.",
+    "modifiers": {"morale_bonus": 0.05, "fertility": 0.05},
+    "grants_decrees": ["festival"]
+  },
+  {
+    "id": "scholarly",
+    "name": "Gelehrt",
+    "category": "politics",
+    "description": "Wissen, Planung und Handwerk werden gef\u00f6rdert.",
+    "modifiers": {"intelligence": 0.15, "production": 0.05},
+    "grants_decrees": []
+  },
+  {
+    "id": "expansionist",
+    "name": "Expansionistisch",
+    "category": "politics",
+    "description": "Neue Grenzen und Einflussgebiete werden gesucht.",
+    "modifiers": {"aggression": 0.2, "war_bonus": 0.1},
+    "grants_decrees": []
+  },
+  {
+    "id": "defensive",
+    "name": "Verteidigungsbereit",
+    "category": "politics",
+    "description": "Mauern, Bergfriede und Kriegsm\u00fc\u00dfigkeit sind wichtig.",
+    "modifiers": {"defense": 0.2, "morale_bonus": 0.05},
+    "grants_decrees": []
+  },
+  {
+    "id": "pious",
+    "name": "Fromm",
+    "category": "politics",
+    "description": "Feste, Legitimit\u00e4t und religi\u00f6se Ordnung pr\u00e4gen das Land.",
+    "modifiers": {"legitimacy": 0.1, "morale_bonus": 0.05},
+    "grants_decrees": ["festival"]
+  }
+]

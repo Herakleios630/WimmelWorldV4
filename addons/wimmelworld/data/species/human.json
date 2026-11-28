@@ -1,0 +1,24 @@
+{
+  "id": "human",
+  "name": "Mensch",
+  "description": "Anpassungsfaehige, kurzlebige Siedler und Handwerker.",
+  "adult_age_days": 5840,
+  "elder_age_days": 21900,
+  "max_age_days": 36500,
+  "reproduction": {
+    "mode": "sexual",
+    "gestation_days": 280,
+    "daily_fertility": 0.002,
+    "birth_cooldown_days": 180
+  },
+  "base_stats": {
+    "strength": 1.0,
+    "agility": 1.0,
+    "intelligence": 1.0,
+    "fertility": 1.0,
+    "lifespan": 1.0,
+    "aggression": 1.0,
+    "wanderlust": 1.0
+  },
+  "tags": ["mortal", "mammal", "social"]
+}

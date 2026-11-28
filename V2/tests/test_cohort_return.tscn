@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_cohort_return.gd" id="1_cohort_return"]
+
+[node name="TestCohortReturn" type="Node"]
+script = ExtResource("1_cohort_return")

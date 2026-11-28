@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_grid_pathfinder_hotpath.gd" id="1_test_grid_pathfinder_hotpath"]
+
+[node name="TestGridPathfinderHotpath" type="Node"]
+script = ExtResource("1_test_grid_pathfinder_hotpath")

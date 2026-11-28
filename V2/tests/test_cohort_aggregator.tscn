@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_cohort_aggregator.gd" id="1_cohort"]
+
+[node name="TestCohortAggregator" type="Node"]
+script = ExtResource("1_cohort")

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V4 City-Lab · Grid, Parzellen, Türen</title>
+<style>
+  :root {
+    --bg: #0b0d10; --panel: #141820; --line: #26303c; --text: #dce6f2;
+    --muted: #8a99aa; --accent: #e9a14a; --ok: #9cd67a; --bad: #ef7d7d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 12px/1.45 Consolas, "Cascadia Mono", monospace; overflow: hidden; }
+  #app { display: grid; grid-template-columns: 260px 1fr; height: 100%; }
+  aside { background: var(--panel); border-right: 1px solid var(--line);
+    padding: 12px; overflow: auto; }
+  h1 { margin: 0 0 2px; font-size: 13px; letter-spacing: .04em; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); margin-bottom: 14px; }
+  .grp { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+  label { display: block; color: var(--muted); margin: 8px 0 3px; }
+  input[type=number] { width: 100%; background: #0f1319; color: var(--text);
+    border: 1px solid var(--line); padding: 4px 6px; border-radius: 3px; }
+  button { background: #1d2530; color: var(--text); border: 1px solid var(--line);
+    border-radius: 3px; padding: 7px 9px; cursor: pointer; width: 100%; margin-top: 8px; }
+  button:hover { border-color: var(--accent); }
+  .row { display: flex; gap: 6px; }
+  .row button { margin-top: 8px; }
+  #stage { position: relative; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  #hud { position: absolute; left: 10px; bottom: 10px; color: var(--muted);
+    background: rgba(10,13,17,.82); border: 1px solid var(--line);
+    padding: 7px 9px; white-space: pre; font-size: 11px; }
+  #selftest { position: absolute; left: 10px; top: 10px; max-width: 62%;
+    background: rgba(10,13,17,.90); border: 1px solid var(--line);
+    padding: 8px; white-space: pre-wrap; display: none; font-size: 11px; }
+  #selftest.ok { display: block; border-color: var(--ok); }
+  #selftest.bad { display: block; border-color: var(--bad); }
+  #legend { position: absolute; right: 10px; top: 10px; color: var(--muted);
+    background: rgba(10,13,17,.82); border: 1px solid var(--line);
+    padding: 7px 9px; white-space: pre; font-size: 11px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>V4 <span>City-Lab</span></h1>
+    <div class="sub">Grid-City · Parzellen · Tür-Anker<br>2:1 ISO / Top-down</div>
+    <div class="grp">
+      <label>Seed</label>
+      <input id="seed" type="number" min="1" max="9999" value="7">
+      <button id="rebuild">Stadt neu bauen</button>
+      <div class="row">
+        <button id="isoBtn">ISO</button>
+        <button id="topBtn">Top-down</button>
+      </div>
+      <button id="jsonBtn">JSON speichern</button>
+    </div>
+    <div class="grp">
+      <label>Anzeige</label>
+      <button id="doorsBtn">Türen an</button>
+      <button id="plotsBtn">Gärten an</button>
+      <button id="gridBtn">Raster an</button>
+    </div>
+    <div class="grp">
+      <div class="sub">80×80 · Blöcke 24×24 · Straße 2 Tiles<br>
+        Reihenhaus 4–6 · Gartenhaus 5–6 · L 6×6<br>
+        Gärten vorn/seitlich/hinten · Tür → Pfad → Straße<br>
+        (door_tile + door_dir).</div>
+    </div>
+  </aside>
+  <main id="stage">
+    <canvas id="view"></canvas>
+    <div id="selftest"></div>
+    <div id="legend"></div>
+    <div id="hud"></div>
+  </main>
+</div>
+<script src="city.js?v=6"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+[
+  {"id": "industrious", "name": "Flei\u00dfig", "category": "personality", "modifiers": {"work_speed": 0.1}},
+  {"id": "lazy", "name": "Tr\u00e4ge", "category": "personality", "modifiers": {"work_speed": -0.1}},
+  {"id": "sociable", "name": "Gesellig", "category": "personality", "modifiers": {"social": 0.15}},
+  {"id": "shy", "name": "Sch\u00fcchtern", "category": "personality", "modifiers": {"social": -0.15}},
+  {"id": "brave", "name": "Mutig", "category": "personality", "modifiers": {"courage": 0.15}},
+  {"id": "cautious", "name": "Vorsichtig", "category": "personality", "modifiers": {"courage": -0.1}},
+  {"id": "curious", "name": "Neugierig", "category": "personality", "modifiers": {"travel_chance": 0.02}},
+  {"id": "traditional", "name": "Traditionell", "category": "personality", "modifiers": {"travel_chance": -0.01}},
+  {"id": "greedy", "name": "Geizig", "category": "personality", "modifiers": {"money_gain": 0.1}},
+  {"id": "generous", "name": "Gro\u00dfz\u00fcgig", "category": "personality", "modifiers": {"social": 0.1}},
+  {"id": "devout", "name": "Fromm", "category": "personality", "modifiers": {"legitimacy": 0.05}},
+  {"id": "wanderlust", "name": "Reiselustig", "category": "personality", "modifiers": {"travel_chance": 0.04}},
+  {"id": "homebody", "name": "Heimverbunden", "category": "personality", "modifiers": {"travel_chance": -0.02}},
+  {"id": "hotheaded", "name": "J\u00e4hzornig", "category": "personality", "modifiers": {"aggression": 0.15}},
+  {"id": "calm", "name": "Gelassen", "category": "personality", "modifiers": {"aggression": -0.1}}
+]

@@ -1,0 +1,109 @@
+﻿<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Blockout Painter — Hauskit POC</title>
+<style>
+  :root { --bg:#15181d; --panel:#1e232b; --line:#2c333d; --fg:#d9dee6;
+          --mut:#8d98a7; --acc:#d9a24a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:13px/1.45 Consolas, "Courier New", monospace; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line);
+           display:flex; gap:16px; align-items:baseline; }
+  header h1 { font-size:15px; margin:0; color:var(--acc); }
+  header .st { color:var(--mut); }
+  main { display:flex; gap:16px; padding:16px; align-items:flex-start; }
+  .panel { background:var(--panel); border:1px solid var(--line);
+           border-radius:6px; padding:12px; }
+  #controls { width:250px; flex:0 0 auto; }
+  label { display:block; color:var(--mut); font-size:11px;
+          text-transform:uppercase; letter-spacing:.04em; margin:10px 0 3px; }
+  select, button { width:100%; background:#252b34; color:var(--fg);
+                   border:1px solid #3a424e; border-radius:4px; padding:6px 8px;
+                   font:inherit; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .checks label { display:flex; gap:8px; align-items:center; margin:6px 0;
+                  color:var(--fg); text-transform:none; font-size:12px; }
+  .checks input { width:auto; }
+  #stage { flex:0 0 auto; }
+  #frame { background:
+      repeating-conic-gradient(#20252c 0% 25%, #262c35 0% 50%) 0 0/16px 16px;
+      border:1px solid var(--line); border-radius:6px; padding:12px;
+      display:inline-block; }
+  canvas { display:block; image-rendering:pixelated; }
+  #metrics { margin-top:10px; color:var(--mut); font-size:11px;
+             white-space:pre-wrap; }
+  #side { width:250px; flex:0 0 auto; }
+  #selftest { white-space:pre-wrap; font-size:11px; color:var(--mut);
+              max-height:420px; overflow:auto; }
+  .ok { color:#79c07a; } .bad { color:#d66; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Blockout Painter</h1>
+  <span class="st">B1-Masken + Index-Painter · Kabinett k=0,5625 · 1 Tile = 16 px</span>
+</header>
+<main>
+  <section class="panel" id="controls">
+    <label for="bview">Ansicht</label>
+    <select id="bview">
+      <option value="south">Süd (Traufe)</option>
+      <option value="east">Ost (Giebel)</option>
+      <option value="north">Nord (Traufe)</option>
+      <option value="west">West (Giebel)</option>
+    </select>
+    <label for="style">Bauweise</label>
+    <select id="style">
+      <option value="fachwerk">Fachwerk</option>
+      <option value="stone">Stein</option>
+      <option value="wood">Holz</option>
+      <option value="mixed">Gemischt</option>
+    </select>
+    <label for="palette">Palette</label>
+    <select id="palette"></select>
+    <label for="zoom">Zoom</label>
+    <select id="zoom">
+      <option>2</option><option>3</option><option>4</option>
+      <option>6</option><option>8</option>
+    </select>
+    <div class="checks">
+      <label><input type="checkbox" id="masks"> Face-IDs anzeigen</label>
+      <label><input type="checkbox" id="onlyMask"> nur Maske</label>
+      <label><input type="checkbox" id="geo"> Geometrie-Overlay</label>
+      <label><input type="checkbox" id="grid"> 16-px-Raster</label>
+      <label><input type="checkbox" id="plan"> Grundriss + Dachplan</label>
+    </div>
+    <label>Aktionen</label>
+    <button id="copy">Link kopieren</button>
+    <div class="row" style="margin-top:8px">
+      <button id="png">PNG</button>
+      <button id="idx">Index-PNG</button>
+    </div>
+    <button id="json" style="margin-top:8px">JSON</button>
+  </section>
+
+  <section id="stage">
+    <div id="frame"><canvas id="view" width="192" height="192"></canvas></div>
+    <div id="metrics"></div>
+  </section>
+
+  <section class="panel" id="side">
+    <label>Selbsttest</label>
+    <div id="selftest">?</div>
+  </section>
+</main>
+
+<script src="core.js"></script>
+<script src="palettes.js"></script>
+<script src="draw_wall.js"></script>
+<script src="draw_roof.js"></script>
+<script src="blockout/blockout_data.js"></script>
+<script src="paint_blockout.js"></script>
+<script src="blockout_preview.js"></script>
+</body>
+</html>

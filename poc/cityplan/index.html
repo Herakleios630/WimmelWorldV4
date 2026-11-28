@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V4 City-Plan · Engine</title>
+<style>
+  :root { --bg:#0b0d10; --panel:#141820; --line:#26303c; --text:#dce6f2;
+    --muted:#8a99aa; --accent:#e9a14a; --ok:#9cd67a; --bad:#ef7d7d; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font:12px/1.45 Consolas, "Cascadia Mono", monospace; overflow:hidden; }
+  #app { display:grid; grid-template-columns:230px minmax(420px, 1fr) 360px;
+    height:100%; }
+  aside { background:var(--panel); border-right:1px solid var(--line);
+    padding:10px; overflow:auto; }
+  h1 { margin:0 0 2px; font-size:13px; letter-spacing:.04em; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin-bottom:12px; }
+  .grp { border-top:1px solid var(--line); padding-top:9px; margin-top:9px; }
+  label { display:block; color:var(--muted); margin:7px 0 3px; }
+  input[type=number], select { width:100%; background:#0f1319; color:var(--text);
+    border:1px solid var(--line); padding:4px 6px; border-radius:3px;
+    font:inherit; }
+  button { background:#1d2530; color:var(--text); border:1px solid var(--line);
+    border-radius:3px; padding:6px 8px; cursor:pointer; width:100%; margin-top:7px; }
+  button:hover { border-color:var(--accent); }
+  .row { display:flex; gap:5px; }
+  .row button { margin-top:7px; }
+  #status { display:inline-block; padding:1px 7px; border-radius:3px;
+    border:1px solid var(--line); font-weight:700; font-size:10px;
+    color:var(--muted); margin-top:4px; }
+  #status.ok { color:var(--ok); border-color:#3f6b45; }
+  #status.bad { color:var(--bad); border-color:#7a3a3a; }
+  #stage { position:relative; overflow:hidden; background:#0b0d10; }
+  #plan { display:block; width:100%; height:100%; image-rendering:pixelated; }
+  #hud { position:absolute; left:8px; bottom:8px; color:var(--muted);
+    background:rgba(10,13,17,.84); border:1px solid var(--line);
+    padding:6px 8px; white-space:pre; font-size:10.5px; }
+  #legend { position:absolute; right:8px; top:8px; color:var(--muted);
+    background:rgba(10,13,17,.84); border:1px solid var(--line);
+    padding:6px 8px; white-space:pre; font-size:10.5px; }
+  #selftest { position:absolute; left:8px; top:8px; max-width:58%;
+    background:rgba(10,13,17,.92); border:1px solid var(--line);
+    padding:7px; white-space:pre-wrap; display:none; font-size:10.5px; }
+  #selftest.ok { display:block; border-color:var(--ok); }
+  #selftest.bad { display:block; border-color:var(--bad); }
+  #refpane { background:#0d1116; border-left:1px solid var(--line);
+    display:flex; flex-direction:column; min-width:0; }
+  #refhead { display:flex; gap:5px; padding:8px; border-bottom:1px solid var(--line); }
+  #refhead button { margin-top:0; padding:5px 6px; font-size:11px; }
+  #refwrap { flex:1; min-height:0; padding:8px; display:flex; align-items:center;
+    justify-content:center; }
+  #refimg { max-width:100%; max-height:100%; object-fit:contain;
+    border:1px solid var(--line); }
+  #refnote { padding:0 8px 8px; color:var(--muted); font-size:10.5px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>V4 <span>City-Plan</span></h1>
+    <div class="sub">SETTLEMENT_ENGINE · Top-down / ISO<br>
+      1 Tile = 1 m · Engine-Site</div>
+
+    <div class="grp">
+      <label>Seed</label>
+      <input id="seed" type="number" min="1" max="9999" value="7">
+      <label>Tier</label>
+      <select id="tier"></select>
+      <label>Site (S1a)</label>
+      <select id="site"></select>
+      <button id="rebuild">Stadtplan neu bauen</button>
+      <button onclick="location.href='poi_plan.html'">POI-Planer (Tiers)</button>
+      <button onclick="location.href='tier_map.html'">Settlement-Map (Tiers)</button>
+    </div>
+
+    <div class="grp">
+      <label>Anzeige</label>
+      <div class="row">
+        <button id="isoBtn">ISO</button>
+        <button id="topBtn">Top-down</button>
+      </div>
+      <div class="row">
+        <button id="wallBtn">Mauer an</button>
+        <button id="roadBtn">Straßen an</button>
+      </div>
+      <div class="row">
+        <button id="houseBtn">Häuser an</button>
+        <button id="gardenBtn">Gärten an</button>
+      </div>
+      <div class="row">
+        <button id="treeBtn">Bäume an</button>
+        <button id="labelBtn">Labels an</button>
+      </div>
+      <button id="jsonBtn">Plan-JSON speichern</button>
+    </div>
+
+    <div class="grp">
+      <div class="sub">Engine-Plan: Markt, Burg, Kirche/Kathedrale, Mauer,
+        Tore, Straßen, Häuser und Plots kommen aus
+        SETTLEMENT_ENGINE.generateSite.<br>
+        Entfallen: feste Markt-/Burg-/Kathedralen-Polygone, Keep, Close,
+        Fountain, Fluss-Brücke und Windmühle.</div>
+      <div id="status">–</div>
+    </div>
+
+    <div class="grp">
+      <div class="sub" id="kpis"></div>
+    </div>
+  </aside>
+
+  <main id="stage">
+    <canvas id="plan"></canvas>
+    <div id="selftest"></div>
+    <div id="legend"></div>
+    <div id="hud"></div>
+  </main>
+
+  <section id="refpane">
+    <div id="refhead">
+      <button id="ref1">Zielbild</button>
+      <button id="ref2">Variante</button>
+      <button id="refToggle">Ref aus</button>
+    </div>
+    <div id="refwrap"><img id="refimg" src="ref/image1.jpg" alt="Referenz"></div>
+    <div id="refnote">Vergleich: Engine-Makroform, Mauer/Tore, Markt, Burg,
+      Kirche/Kathedrale und Häuserdichte.</div>
+  </section>
+</div>
+<script src="../world/gen.js"></script>
+<script src="../settlements/tier_configs.js"></script>
+<script src="../settlements/engine.js"></script>
+<script src="../settlements/settlements.js"></script>
+<script src="cityplan_engine.js"></script>
+<script src="cityplan.js?v=8"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "id": "south",
+  "display_name": "South",
+  "faction_id": "valley",
+  "center": [20, 20],
+  "providers": [
+    {
+      "id": "south_timber_yard",
+      "resource_id": "wood",
+      "tile": [22, 20]
+    }
+  ]
+}

@@ -1,0 +1,353 @@
+{
+  "checks": [
+    {
+      "detail": [
+        1,
+        5,
+        6
+      ],
+      "name": "south: ids only 1..8",
+      "ok": true
+    },
+    {
+      "detail": {
+        "faces": 13056,
+        "silhouette": 13056
+      },
+      "name": "south: no holes (sum faces == silhouette)",
+      "ok": true
+    },
+    {
+      "detail": [
+        3,
+        5,
+        6,
+        7
+      ],
+      "name": "east: ids only 1..8",
+      "ok": true
+    },
+    {
+      "detail": {
+        "faces": 14806,
+        "silhouette": 14806
+      },
+      "name": "east: no holes (sum faces == silhouette)",
+      "ok": true
+    },
+    {
+      "detail": [
+        2,
+        5,
+        6
+      ],
+      "name": "north: ids only 1..8",
+      "ok": true
+    },
+    {
+      "detail": {
+        "faces": 13056,
+        "silhouette": 13056
+      },
+      "name": "north: no holes (sum faces == silhouette)",
+      "ok": true
+    },
+    {
+      "detail": [
+        4,
+        5,
+        6,
+        8
+      ],
+      "name": "west: ids only 1..8",
+      "ok": true
+    },
+    {
+      "detail": {
+        "faces": 14806,
+        "silhouette": 14806
+      },
+      "name": "west: no holes (sum faces == silhouette)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "h": 132,
+        "w": 100,
+        "x": 46,
+        "y": 44
+      },
+      "name": "south bounds 46,44,100,132",
+      "ok": true
+    },
+    {
+      "detail": {
+        "h": 132,
+        "w": 100,
+        "x": 46,
+        "y": 44
+      },
+      "name": "north bounds 46,44,100,132",
+      "ok": true
+    },
+    {
+      "detail": 3456,
+      "name": "south wall 36 px (face 1)",
+      "ok": true
+    },
+    {
+      "detail": 3456,
+      "name": "north wall 36 px (face 2)",
+      "ok": true
+    },
+    {
+      "detail": 700,
+      "name": "south far slope 7 px (face 6)",
+      "ok": true
+    },
+    {
+      "detail": 700,
+      "name": "north far slope 7 px (face 5)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "footprint_top": 80,
+        "sprite_top": 44
+      },
+      "name": "south occlusion 36 px (44..80)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "h": 174,
+        "w": 96,
+        "x": 48,
+        "y": 2
+      },
+      "name": "east gable height in frame (top >= 0)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "h": 174,
+        "w": 96,
+        "x": 48,
+        "y": 2
+      },
+      "name": "west gable height in frame (top >= 0)",
+      "ok": true
+    },
+    {
+      "detail": {
+        "east": {
+          "h": 174,
+          "w": 96,
+          "x": 48,
+          "y": 2
+        },
+        "west": {
+          "h": 174,
+          "w": 96,
+          "x": 48,
+          "y": 2
+        }
+      },
+      "name": "east/west same bounds",
+      "ok": true
+    },
+    {
+      "detail": {
+        "east": "3ac65b8c4117",
+        "north": "1644d880e848",
+        "south": "f708b69fc585",
+        "west": "f51e164a803b"
+      },
+      "name": "four views distinct",
+      "ok": true
+    },
+    {
+      "detail": {
+        "east": [
+          0,
+          0
+        ],
+        "north": [
+          0,
+          0
+        ],
+        "south": [
+          0,
+          0
+        ],
+        "west": [
+          0,
+          0
+        ]
+      },
+      "name": "no bad alpha/ids in render",
+      "ok": true
+    }
+  ],
+  "failed": [],
+  "k": 0.5625,
+  "res": 192,
+  "status": "PASS",
+  "version": "v4-b1/1",
+  "views": {
+    "east": {
+      "bounds": {
+        "h": 174,
+        "w": 96,
+        "x": 48,
+        "y": 2
+      },
+      "col_runs": [
+        {
+          "from": 2,
+          "id": 6,
+          "n": 100,
+          "to": 101
+        },
+        {
+          "from": 102,
+          "id": 7,
+          "n": 38,
+          "to": 139
+        },
+        {
+          "from": 140,
+          "id": 3,
+          "n": 36,
+          "to": 175
+        }
+      ],
+      "face_pixels": {
+        "3": 3450,
+        "5": 4800,
+        "6": 4800,
+        "7": 1756
+      },
+      "png": {
+        "faceids": "C:\\coding\\WimmelWorld\\poc\\housekit\\blockout\\out\\east\\faceids.png",
+        "silhouette": "C:\\coding\\WimmelWorld\\poc\\housekit\\blockout\\out\\east\\silhouette.png"
+      },
+      "raw_sha256": "3ac65b8c4117b7ebe67109ffe4d28a65368a4e3fc2243856d15787126a63b075"
+    },
+    "north": {
+      "bounds": {
+        "h": 132,
+        "w": 100,
+        "x": 46,
+        "y": 44
+      },
+      "col_runs": [
+        {
+          "from": 44,
+          "id": 5,
+          "n": 7,
+          "to": 50
+        },
+        {
+          "from": 51,
+          "id": 6,
+          "n": 89,
+          "to": 139
+        },
+        {
+          "from": 140,
+          "id": 2,
+          "n": 36,
+          "to": 175
+        }
+      ],
+      "face_pixels": {
+        "2": 3456,
+        "5": 700,
+        "6": 8900
+      },
+      "png": {
+        "faceids": "C:\\coding\\WimmelWorld\\poc\\housekit\\blockout\\out\\north\\faceids.png",
+        "silhouette": "C:\\coding\\WimmelWorld\\poc\\housekit\\blockout\\out\\north\\silhouette.png"
+      },
+      "raw_sha256": "1644d880e848c33fe3f283d77a9fc4f89f7c1cb0eac39165eb935ec0073e6e88"
+    },
+    "south": {
+      "bounds": {
+        "h": 132,
+        "w": 100,
+        "x": 46,
+        "y": 44
+      },
+      "col_runs": [
+        {
+          "from": 44,
+          "id": 6,
+          "n": 7,
+          "to": 50
+        },
+        {
+          "from": 51,
+          "id": 5,
+          "n": 89,
+          "to": 139
+        },
+        {
+          "from": 140,
+          "id": 1,
+          "n": 36,
+          "to": 175
+        }
+      ],
+      "face_pixels": {
+        "1": 3456,
+        "5": 8900,
+        "6": 700
+      },
+      "png": {
+        "faceids": "C:\\coding\\WimmelWorld\\poc\\housekit\\blockout\\out\\south\\faceids.png",
+        "silhouette": "C:\\coding\\WimmelWorld\\poc\\housekit\\blockout\\out\\south\\silhouette.png"
+      },
+      "raw_sha256": "f708b69fc5856972b79705d8f34a2f4771ca5e9fc55edc4957bf498b243405e5"
+    },
+    "west": {
+      "bounds": {
+        "h": 174,
+        "w": 96,
+        "x": 48,
+        "y": 2
+      },
+      "col_runs": [
+        {
+          "from": 2,
+          "id": 5,
+          "n": 100,
+          "to": 101
+        },
+        {
+          "from": 102,
+          "id": 8,
+          "n": 38,
+          "to": 139
+        },
+        {
+          "from": 140,
+          "id": 4,
+          "n": 36,
+          "to": 175
+        }
+      ],
+      "face_pixels": {
+        "4": 3450,
+        "5": 4800,
+        "6": 4800,
+        "8": 1756
+      },
+      "png": {
+        "faceids": "C:\\coding\\WimmelWorld\\poc\\housekit\\blockout\\out\\west\\faceids.png",
+        "silhouette": "C:\\coding\\WimmelWorld\\poc\\housekit\\blockout\\out\\west\\silhouette.png"
+      },
+      "raw_sha256": "f51e164a803b7fbcff8d565ab97783b8c4a7e22e162a321f41f2cba997d516c0"
+    }
+  }
+}

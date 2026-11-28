@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "jobs": [
+    {
+      "id": "farmer",
+      "display_name": "Farmer",
+      "workplace_kind": "field",
+      "primary_resource": "grain",
+      "seasonal": true
+    },
+    {
+      "id": "woodcutter",
+      "display_name": "Woodcutter",
+      "workplace_kind": "woodcutter",
+      "primary_resource": "wood",
+      "seasonal": false
+    },
+    {
+      "id": "miner",
+      "display_name": "Miner",
+      "workplace_kind": "quarry",
+      "primary_resource": "stone",
+      "seasonal": false
+    },
+    {
+      "id": "gatherer",
+      "display_name": "Gatherer",
+      "workplace_kind": "gatherer",
+      "primary_resource": "food",
+      "seasonal": true
+    },
+    {
+      "id": "hunter",
+      "display_name": "Hunter",
+      "workplace_kind": "hunter_lodge",
+      "primary_resource": "meat",
+      "seasonal": true
+    },
+    {
+      "id": "butcher",
+      "display_name": "Butcher",
+      "workplace_kind": "butcher",
+      "primary_resource": "meat",
+      "seasonal": false
+    },
+    {
+      "id": "shopkeeper",
+      "display_name": "Shopkeeper",
+      "workplace_kind": "market",
+      "primary_resource": "food",
+      "seasonal": false
+    },
+    {
+      "id": "carrier",
+      "display_name": "Carrier",
+      "workplace_kind": "storage",
+      "primary_resource": "",
+      "seasonal": false
+    },
+    {
+      "id": "builder",
+      "display_name": "Builder",
+      "workplace_kind": "construction",
+      "primary_resource": "wood",
+      "seasonal": false
+    },
+    {
+      "id": "soldier",
+      "display_name": "Soldier",
+      "workplace_kind": "keep",
+      "primary_resource": "",
+      "seasonal": false
+    },
+    {
+      "id": "beggar",
+      "display_name": "Beggar",
+      "workplace_kind": "none",
+      "primary_resource": "",
+      "seasonal": false
+    },
+    {
+      "id": "unemployed",
+      "display_name": "Unemployed",
+      "workplace_kind": "none",
+      "primary_resource": "",
+      "seasonal": false
+    }
+  ]
+}

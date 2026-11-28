@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+BENCH_SNAPSHOT_MISSING fallback=normal_short_window
+BENCH_WINDOW profiling=true wall_us=8691257 processed=50420 scheduled=50420 new_per_processed=1.0 heap_before=10125 heap_end=10125 heap_max=10125 stale_future=0 schedule_us=116842 alloc_us=42875 insert_us=73967 pop_us=878546 less=0 stale_processed=0

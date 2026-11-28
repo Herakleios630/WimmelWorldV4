@@ -1,0 +1,10 @@
+{
+  "id": "valley_roads",
+  "edges": [
+    {
+      "a": "provider:north_granary",
+      "b": "provider:south_timber_yard",
+      "cost": 15
+    }
+  ]
+}

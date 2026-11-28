@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Farm ISO · Index-Painter</title>
+<style>
+  :root { --bg:#15181d; --panel:#1e232b; --line:#2c333d; --fg:#d9dee6;
+          --mut:#8d98a7; --acc:#d9a24a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:13px/1.45 Consolas, "Courier New", monospace; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line);
+           display:flex; gap:16px; align-items:baseline; }
+  header h1 { font-size:15px; margin:0; color:var(--acc); }
+  header .st { color:var(--mut); }
+  main { display:flex; gap:16px; padding:16px; align-items:flex-start; }
+  .panel { background:var(--panel); border:1px solid var(--line);
+           border-radius:6px; padding:12px; }
+  #controls { width:250px; flex:0 0 auto; }
+  label { display:block; color:var(--mut); font-size:11px;
+          text-transform:uppercase; letter-spacing:.04em; margin:10px 0 3px; }
+  select, button, input[type=number] {
+           width:100%; background:#252b34; color:var(--fg);
+           border:1px solid #3a424e; border-radius:4px; padding:6px 8px;
+           font:inherit; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  .checks label { display:flex; gap:8px; align-items:center; margin:6px 0;
+                  color:var(--fg); text-transform:none; font-size:12px; }
+  .checks input { width:auto; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  #single { display:block; }
+  #frame { background:
+      repeating-conic-gradient(#20252c 0% 25%, #262c35 0% 50%) 0 0/16px 16px;
+      border:1px solid var(--line); border-radius:6px; padding:10px;
+      display:inline-block; }
+  canvas { display:block; image-rendering:pixelated; }
+  #metrics { margin-top:10px; color:var(--mut); font-size:11px;
+             white-space:pre-wrap; }
+  #side { width:270px; flex:0 0 auto; }
+  #selftest { white-space:pre-wrap; font-size:11px; color:var(--mut);
+              max-height:560px; overflow:auto; }
+  .ok { color:#79c07a; } .bad { color:#d66; }
+  body.shot header, body.shot #controls, body.shot #side,
+  body.shot #metrics { display:none; }
+  body.shot main { display:flex; justify-content:center; align-items:center;
+                   min-height:100vh; padding:0; }
+  body.shot #frame { border:0; border-radius:0; padding:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Farm ISO · Index-Painter</h1>
+  <span class="st">2:1 Diamant · Wohnhaus 5×7 · Scheune 7×10 · Stall 4×6 · 1 Tile = 32×16 px</span>
+</header>
+<main>
+  <section class="panel" id="controls">
+    <label for="asset">Gebaeude</label>
+    <select id="asset">
+      <option value="detached">Freistehend 5×7 m · 2 Geschosse</option>
+      <option value="barn">Scheune 7×10 m · 1 Geschoss</option>
+      <option value="shed">Stall 4×6 m · 1 Geschoss</option>
+    </select>
+    <label for="rot">Rotation</label>
+    <select id="rot">
+      <option value="0">0°</option>
+      <option value="90">90°</option>
+      <option value="180">180°</option>
+      <option value="270">270°</option>
+    </select>
+    <label for="style">Bauweise (Wohnhaus)</label>
+    <select id="style">
+      <option value="fachwerk">Fachwerk</option>
+      <option value="stone">Stein</option>
+      <option value="wood">Holz</option>
+      <option value="mixed">Gemischt</option>
+    </select>
+    <label for="palette">Palette</label>
+    <select id="palette"></select>
+    <label for="zoom">Zoom</label>
+    <select id="zoom">
+      <option value="1.5">1.5</option>
+      <option value="2">2</option>
+      <option value="2.5" selected>2.5</option>
+      <option value="3">3</option>
+      <option value="4">4</option>
+      <option value="6">6</option>
+    </select>
+    <label for="seed">Seed</label>
+    <input id="seed" type="number" min="1" max="9999" step="1" value="1">
+    <label for="time">Tageszeit <span id="timeOut">12.0 h</span></label>
+    <input id="time" type="range" min="0" max="24" step="0.25" value="12"
+           style="width:100%">
+    <label for="doy">Jahrestag <span id="doyOut">Tag 172</span></label>
+    <input id="doy" type="range" min="1" max="365" step="1" value="172"
+           style="width:100%">
+    <div class="checks">
+      <label><input type="checkbox" id="grid"> Bodengitter</label>
+      <label><input type="checkbox" id="masks"> Face-IDs</label>
+      <label><input type="checkbox" id="onlyMask"> nur Maske</label>
+      <label><input type="checkbox" id="normalView"> Normal-View</label>
+      <label><input type="checkbox" id="snow"> Schnee</label>
+      <label><input type="checkbox" id="smoke" checked> Rauch (nur Wohnhaus)</label>
+    </div>
+    <label>Aktionen</label>
+    <button id="runTest">Selbsttest</button>
+    <button id="copy">Link kopieren</button>
+    <div class="row" style="margin-top:8px">
+      <button id="png">PNG</button>
+      <button id="idx">Index-PNG</button>
+    </div>
+    <button id="json" style="margin-top:8px">JSON</button>
+  </section>
+
+  <section id="single">
+    <div id="frame"><canvas id="view" width="360" height="300"></canvas></div>
+    <div id="metrics"></div>
+  </section>
+
+  <section class="panel" id="side">
+    <label>Selbsttest</label>
+    <div id="selftest">?</div>
+  </section>
+</main>
+
+<script src="core.js?v=farm1"></script>
+<script src="palettes.js?v=farm1"></script>
+<script src="blockout/farm_iso_data.js?v=farm1"></script>
+<script src="paint_farm_iso.js?v=farm1"></script>
+<script>
+(function () {
+  'use strict';
+  const HK = window.HK;
+  const CW = 360, CH = 300;
+  const FACE_COLOURS = {
+    0: [0, 0, 0], 1: [222, 208, 176], 2: [190, 178, 152],
+    3: [208, 194, 164], 4: [172, 160, 136], 5: [200, 85, 46],
+    6: [142, 58, 32], 7: [228, 214, 182], 8: [188, 172, 140],
+    20: [108, 104, 92], 34: [130, 126, 118], 37: [120, 78, 44],
+    40: [74, 48, 28], 41: [214, 180, 64]
+  };
+  const PUFF = [
+    [0, 0, 1, 1, 1, 0, 0],
+    [0, 1, 2, 2, 1, 1, 0],
+    [1, 2, 2, 3, 2, 1, 1],
+    [1, 2, 3, 3, 2, 2, 1],
+    [0, 1, 2, 2, 2, 1, 0],
+    [0, 0, 1, 1, 1, 0, 0],
+    [0, 0, 0, 1, 0, 0, 0]
+  ];
+  const state = {
+    asset: 'detached', rot: 0, style: 'fachwerk', palette: 'p01',
+    zoom: 2.5, seed: 1, time: 12, doy: 172, grid: false, masks: false,
+    onlyMask: false, normalView: false, snow: false, smoke: true,
+    smokeTime: 0, smokeFreeze: false
+  };
+  let smokePref = true;
+  let current = null;
+  let smokeClock = 0;
+  let animId = null;
+  let selftestMode = false;
+
+  function qs() { return new URLSearchParams(location.search); }
+  function num(value, fallback) {
+    const n = parseFloat(value);
+    return isFinite(n) ? n : fallback;
+  }
+  function kindOf(asset) {
+    const info = HK.farmiso.info(asset);
+    return info ? info.kind : 'house';
+  }
+
+  function readState() {
+    const q = qs();
+    const list = HK.farmiso.assets();
+    if (q.get('asset')) state.asset = q.get('asset').toLowerCase();
+    if (list.indexOf(state.asset) < 0) {
+      state.asset = list.indexOf('detached') >= 0 ? 'detached' : list[0];
+    }
+    if (q.get('rot')) state.rot = parseInt(q.get('rot'), 10) || 0;
+    if (q.get('style')) state.style = q.get('style');
+    if (q.get('palette')) state.palette = q.get('palette');
+    if (q.get('zoom') != null) state.zoom = num(q.get('zoom'), 2.5);
+    if (q.get('seed') != null) state.seed = parseInt(q.get('seed'), 10) || 1;
+    if (q.get('time') != null) state.time = num(q.get('time'), 12);
+    if (q.get('doy') != null) state.doy = parseInt(q.get('doy'), 10) || 172;
+    if (q.get('smoke') != null) smokePref = q.get('smoke') === '1';
+    if (q.get('smokeTime') != null) state.smokeTime = num(q.get('smokeTime'), 0);
+    if (q.get('smokeFreeze') != null) {
+      state.smokeFreeze = q.get('smokeFreeze') === '1';
+    }
+    if (q.get('shot') === '1') {
+      state.smokeFreeze = true;
+      if (!(state.smokeTime > 0)) state.smokeTime = 3.0;
+    }
+    for (const key of ['grid', 'masks', 'onlyMask', 'normalView', 'snow']) {
+      if (q.get(key) != null) state[key] = q.get(key) === '1';
+    }
+    const kind = kindOf(state.asset);
+    state.smoke = kind === 'house' ? smokePref : false;
+  }
+
+  function writeState() {
+    const q = new URLSearchParams();
+    q.set('asset', state.asset);
+    q.set('rot', String(state.rot));
+    q.set('style', state.style);
+    q.set('palette', state.palette);
+    q.set('zoom', String(state.zoom));
+    q.set('seed', String(state.seed));
+    q.set('time', state.time.toFixed(2));
+    q.set('doy', String(state.doy));
+    q.set('smoke', state.smoke ? '1' : '0');
+    if (state.smokeTime > 0) q.set('smokeTime', state.smokeTime.toFixed(2));
+    if (state.smokeFreeze) q.set('smokeFreeze', '1');
+    for (const key of ['grid', 'masks', 'onlyMask', 'normalView', 'snow']) {
+      if (state[key]) q.set(key, '1');
+    }
+    if (qs().get('selftest') === '1') q.set('selftest', '1');
+    history.replaceState(null, '', location.pathname + '?' + q.toString());
+  }
+
+  function maskRGBA(comp) {
+    const out = new Uint8ClampedArray(comp.width * comp.height * 4);
+    for (let i = 0; i < comp.ids.length; i++) {
+      const c = FACE_COLOURS[comp.ids[i]] || FACE_COLOURS[0];
+      const q = i * 4;
+      out[q] = c[0]; out[q + 1] = c[1]; out[q + 2] = c[2];
+      out[q + 3] = comp.ids[i] ? 255 : 0;
+    }
+    return out;
+  }
+
+  function offscreen(w, h, rgba) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0);
+    return c;
+  }
+
+  function rotLocal(x, y, deg, w, d) {
+    const cx = w * 0.5, cy = d * 0.5;
+    if (deg === 90) return [cx - (y - cy), cy + (x - cx)];
+    if (deg === 180) return [2 * cx - x, 2 * cy - y];
+    if (deg === 270) return [cx + (y - cy), cy - (x - cx)];
+    return [x, y];
+  }
+
+  function projLocal(x, y, z) {
+    return [(x - y) * 16.0, -(x + y) * 8.0 + 9.0 * z];
+  }
+
+  function drawGrid(ctx, comp, ox, oy) {
+    const m = comp.metrics.scene;
+    const ids = comp.ids;
+    const w = comp.width, h = comp.height;
+    const [fw, fd] = m.footprint;
+    const put = (x, y, colour) => {
+      const [xr, yr] = rotLocal(x, y, m.rotation, fw, fd);
+      const [u, v] = projLocal(xr, yr, 0.0);
+      const ix = Math.round(u - m.u0);
+      const iy = Math.round((m.v0 + h) - v);
+      if (ix < 0 || iy < 0 || ix >= w || iy >= h) return;
+      const fid = ids[iy * w + ix];
+      if (fid !== 20 && fid !== 0) return;
+      ctx.fillStyle = colour;
+      ctx.fillRect(ix + ox, iy + oy, 1, 1);
+    };
+    const line = (x0, y0, x1, y1, colour) => {
+      const len = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
+      const steps = Math.ceil(len * 8);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        put(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, colour);
+      }
+    };
+    for (let k = 0; k <= fw; k++) {
+      line(k, 0, k, fd, k === 0 || k === fw
+        ? 'rgba(150,220,140,.95)' : 'rgba(38,54,34,.85)');
+    }
+    for (let k = 0; k <= fd; k++) {
+      line(0, k, fw, k, k === 0 || k === fd
+        ? 'rgba(150,220,140,.95)' : 'rgba(38,54,34,.85)');
+    }
+  }
+
+  function sunFor(t, doy) {
+    const lat = 51.96 * Math.PI / 180;
+    const decl = 23.44 * Math.PI / 180 *
+      Math.sin(2 * Math.PI * (doy - 81) / 365);
+    const H = (t - 12) * 15 * Math.PI / 180;
+    const sinE = Math.sin(lat) * Math.sin(decl) +
+      Math.cos(lat) * Math.cos(decl) * Math.cos(H);
+    const elev = Math.asin(Math.max(-1, Math.min(1, sinE)));
+    const cosAz = (Math.sin(decl) - Math.sin(lat) * Math.sin(elev)) /
+      (Math.cos(lat) * Math.cos(elev) || 1e-6);
+    let az = Math.acos(Math.max(-1, Math.min(1, cosAz)));
+    if (H > 0) az = 2 * Math.PI - az;
+    const dir = [Math.sin(az) * Math.cos(elev),
+      -Math.cos(az) * Math.cos(elev), Math.sin(elev)];
+    const n = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+    const day = elev > 0.02;
+    const sunDir = [dir[0] / n, dir[1] / n, dir[2] / n];
+    const moonRaw = [-sunDir[0], -sunDir[1], Math.max(0.24, -sunDir[2])];
+    const mn = Math.hypot(moonRaw[0], moonRaw[1], moonRaw[2]) || 1;
+    const moonDir = [moonRaw[0] / mn, moonRaw[1] / mn, moonRaw[2] / mn];
+    const twi = smoothstep(-0.12, 0.18, elev);
+    const tint = [
+      lerp(0.62, 1.00, twi), lerp(0.72, 0.96, twi),
+      lerp(1.00, 0.88, twi)
+    ];
+    return {
+      dir: sunDir,
+      intensity: (0.25 + 0.70 * Math.sin(Math.max(0, elev))) * twi,
+      ambient: 0.13 + twi * (0.27 + 0.20 * Math.max(0, elev)),
+      tint: tint,
+      moon: {
+        dir: moonDir,
+        intensity: (1 - twi) * 0.17,
+        tint: [0.74, 0.82, 1.0]
+      },
+      twi: twi, day: day, elev: elev
+    };
+  }
+
+  function smoothstep(a, b, x) {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function lightFor(sun) {
+    const daySide = sun.intensity >= sun.moon.intensity;
+    return {
+      dir: daySide ? sun.dir : sun.moon.dir,
+      intensity: daySide ? sun.intensity : sun.moon.intensity,
+      tint: sun.tint, ambient: sun.ambient,
+      sunDir: sun.dir, sunI: sun.intensity,
+      moonDir: sun.moon.dir, moonI: sun.moon.intensity
+    };
+  }
+
+  const VIEW = [0.5533, 0.5533, 0.6227];
+  const SCR_R = [0.7071, -0.7071, 0];
+  const SCR_U = [-0.4423, -0.4423, 0.7863];
+
+  function n2hash(ix, iy) {
+    let n = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263)) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177) | 0;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+  function noise2(x, y) {
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    const fx = x - x0, fy = y - y0;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = n2hash(x0, y0), b = n2hash(x0 + 1, y0);
+    const c = n2hash(x0, y0 + 1), d = n2hash(x0 + 1, y0 + 1);
+    const top = a + (b - a) * sx;
+    const bot = c + (d - c) * sx;
+    return top + (bot - top) * sy;
+  }
+  function snowHeight(px, py) {
+    return noise2(px * 0.12, py * 0.12) * 0.70 +
+      noise2(px * 0.31 + 7.3, py * 0.31 + 3.1) * 0.30;
+  }
+  function glintK(px, py, face, lx, ly) {
+    if (face < 0.62) return 0;
+    const cr = noise2(px * 1.55 + lx * 29.0 + 5.1,
+      py * 1.55 + ly * 29.0 + 9.7);
+    if (cr <= 0.82) return 0;
+    return Math.min(1, (cr - 0.82) * 4.2 + face * 0.12);
+  }
+  function wakeHour() { return 5.8 + (state.seed % 5) * 0.1; }
+  function sleepHour() { return 21.8 + (state.seed % 6) * 0.3; }
+  function darknessAt(t, doy) {
+    const elev = sunFor(t, doy).elev;
+    return 1 - smoothstep(-0.03, 0.14, elev);
+  }
+  function windowFactor(t, doy) {
+    const d = doy == null ? state.doy : doy;
+    const awake = t >= wakeHour() && t < sleepHour();
+    if (!awake) return 0.0;
+    return smoothstep(0.35, 0.75, darknessAt(t, d));
+  }
+
+  function clusterPixels(list, w, radius) {
+    if (!list.length) return [];
+    const has = new Set(list);
+    const seen = new Set();
+    const groups = [];
+    for (const start of list) {
+      if (seen.has(start)) continue;
+      const stack = [start];
+      const cells = [];
+      seen.add(start);
+      while (stack.length) {
+        const i = stack.pop();
+        cells.push(i);
+        const x = i % w, y = (i / w) | 0;
+        for (let dy = -radius; dy <= radius; dy++) {
+          for (let dx = -radius; dx <= radius; dx++) {
+            if (!dx && !dy) continue;
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || ny < 0) continue;
+            const ni = ny * w + nx;
+            if (has.has(ni) && !seen.has(ni)) {
+              seen.add(ni);
+              stack.push(ni);
+            }
+          }
+        }
+      }
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      for (const i of cells) {
+        const x = i % w, y = (i / w) | 0;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+      groups.push({ x0: x0, y0: y0, x1: x1, y1: y1, n: cells.length,
+        cx: (x0 + x1) * 0.5, cy: (y0 + y1) * 0.5 });
+    }
+    return groups.sort((a, b) => a.cx - b.cx);
+  }
+
+  function lightRGBA(comp, lut, t, phase, opts) {
+    const o = opts || {};
+    const ph = phase || 0;
+    const doy = o.doy == null ? state.doy : o.doy;
+    const snowOn = !!o.snow;
+    const w = comp.width, h = comp.height;
+    const out = new Uint8ClampedArray(w * h * 4);
+    const sun = sunFor(t, doy);
+    const light = lightFor(sun);
+    const tw = sun.twi;
+    const Ls = light.sunDir, Lm = light.moonDir;
+    const useSun = light.sunI >= light.moonI;
+    const glintDir = useSun ? Ls : Lm;
+    const glintI = useSun ? light.sunI : light.moonI;
+    const snowTint = [
+      lerp(0.72, 0.99, tw), lerp(0.82, 1.00, tw), lerp(1.08, 1.03, tw)
+    ];
+    const win = windowFactor(t, doy);
+    const winF = win > 0
+      ? win * (0.94 + 0.06 * Math.sin(ph * 1.7)) : 0.0;
+    const glintPower = Math.min(1, glintI / 0.85);
+    const winPx = [];
+    for (let i = 0; i < comp.emissive.length; i++) {
+      if (comp.emissive[i] === 1) winPx.push(i);
+    }
+    const windowBoxes = clusterPixels(winPx, w, 3).filter(b => b.n >= 4);
+    const glows = [];
+    if (winF > 0) {
+      for (const b of windowBoxes) {
+        const wf = 0.88 + 0.12 * Math.sin(ph * 1.6 + b.cx * 0.21);
+        glows.push({ cx: b.cx, cy: b.cy, r: 15,
+          p: 0.17 * winF * wf, c: [255, 152, 72] });
+      }
+    }
+    for (let i = 0; i < w * h; i++) {
+      const v = comp.index.data[i];
+      if (!v) continue;
+      const px = i % w, py = (i / w) | 0;
+      const em = comp.emissive[i];
+      const q = i * 4;
+      const p = v * 4;
+      const nx = comp.normals[i * 3];
+      const ny = comp.normals[i * 3 + 1];
+      const nz = comp.normals[i * 3 + 2];
+      const ndlS = Math.max(0, nx * Ls[0] + ny * Ls[1] + nz * Ls[2]);
+      const ndlM = Math.max(0, nx * Lm[0] + ny * Lm[1] + nz * Lm[2]);
+      const sh = light.ambient + ndlS * light.sunI + ndlM * light.moonI;
+      let r = lut[p] * sh * light.tint[0];
+      let g = lut[p + 1] * sh * light.tint[1];
+      let b = lut[p + 2] * sh * light.tint[2];
+      if (em === 1 && winF > 0) {
+        const cf = winF * (0.92 + 0.08 *
+          Math.sin(ph * 1.8 + px * 0.13 + py * 0.09));
+        r += 236 * cf; g += 156 * cf; b += 66 * cf;
+      }
+      if (snowOn && nz > 0.38) {
+        const hgt = snowHeight(px, py);
+        const dhx = (snowHeight(px + 2, py) - snowHeight(px - 2, py)) * 0.5;
+        const dhy = (snowHeight(px, py + 2) - snowHeight(px, py - 2)) * 0.5;
+        let snx = nx - dhx * 7.0;
+        let sny = ny - dhy * 7.0;
+        const snl = Math.hypot(snx, sny, nz) || 1;
+        snx /= snl; sny /= snl;
+        const snz = nz / snl;
+        const snow = Math.max(0, Math.min(1,
+          (nz - 0.38) / 0.35 + (hgt - 0.5) * 0.12));
+        if (snow > 0) {
+          const shade = (0.30 + 0.08 * Math.min(1, sh / 0.45)) * (1 - tw) +
+            (0.90 + 0.10 * Math.min(1, sh / 1.45)) * tw;
+          const step = hgt < 0.34 ? -5 : (hgt > 0.70 ? 5 : 0);
+          const albedo = 232 + step;
+          const sr = albedo * shade * snowTint[0];
+          const sg = albedo * shade * snowTint[1];
+          const sb = albedo * shade * snowTint[2];
+          r = r * (1 - snow) + sr * snow;
+          g = g * (1 - snow) + sg * snow;
+          b = b * (1 - snow) + sb * snow;
+          const face = Math.max(0, snx * glintDir[0] +
+            sny * glintDir[1] + snz * glintDir[2]);
+          const gk = glintK(px, py, face, glintDir[0], glintDir[1]);
+          if (gk > 0 && glintPower > 0.02) {
+            const k = Math.min(1, gk * (0.55 + glintPower * 0.90) *
+              (0.30 + 0.70 * tw));
+            const gc = [
+              lerp(176, 253, tw), lerp(207, 254, tw), lerp(255, 255, tw)
+            ];
+            r += (gc[0] - r) * k;
+            g += (gc[1] - g) * k;
+            b += (gc[2] - b) * k;
+          }
+        }
+      }
+      if (glows.length) {
+        let gr = 0, gg = 0, gb = 0, gmod = 0;
+        for (let gi = 0; gi < glows.length; gi++) {
+          const gd = glows[gi];
+          const dx = px - gd.cx, dy = py - gd.cy;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= gd.r * gd.r) continue;
+          if (!gmod) {
+            gmod = 0.62 + 0.72 * noise2(px * 0.21 + 2.2, py * 0.21 - 1.7);
+          }
+          let f = 1 - Math.sqrt(d2) / gd.r;
+          f = Math.round(f * f * gmod * 8) / 8;
+          gr += gd.c[0] * gd.p * f;
+          gg += gd.c[1] * gd.p * f;
+          gb += gd.c[2] * gd.p * f;
+        }
+        r += gr; g += gg; b += gb;
+      }
+      out[q] = r; out[q + 1] = g; out[q + 2] = b; out[q + 3] = 255;
+    }
+    return out;
+  }
+
+  function normalRGBA(comp) {
+    const w = comp.width, h = comp.height;
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      const v = comp.index.data[i];
+      if (!v) continue;
+      const q = i * 4;
+      out[q] = (comp.normals[i * 3] * 0.5 + 0.5) * 255;
+      out[q + 1] = (comp.normals[i * 3 + 1] * 0.5 + 0.5) * 255;
+      out[q + 2] = (comp.normals[i * 3 + 2] * 0.5 + 0.5) * 255;
+      out[q + 3] = 255;
+    }
+    return out;
+  }
+
+  function chimneyAnchors(comp) {
+    const m = comp.metrics.scene;
+    const polys = (m.faces_px || {})['34'] || [];
+    const norms = (m.faces_normal || {})['34'] || [];
+    let poly = null;
+    for (let i = 0; i < polys.length; i++) {
+      const n = norms[i];
+      if (n && n[2] > 0.5) { poly = polys[i]; break; }
+    }
+    if (!poly) poly = polys[0];
+    if (!poly || !poly.length) return [];
+    let cx = 0, cy = 0;
+    for (const p of poly) { cx += p[0]; cy += p[1]; }
+    return [[cx / poly.length, cy / poly.length - 2]];
+  }
+
+  function smokePuffsAt(comp, seed, simTime) {
+    const anchors = chimneyAnchors(comp);
+    if (!anchors.length) return [];
+    const rng = HK.mulberry32(HK.hashString('farm|smoke|' + String(seed)));
+    const puffs = [];
+    let lastSpawn = -1;
+    const dt = 1 / 60;
+    const steps = Math.max(0, Math.ceil(simTime / dt));
+    for (let step = 1; step <= steps; step++) {
+      const t = step * dt;
+      if (t - lastSpawn >= 0.19) {
+        lastSpawn = t;
+        for (const a of anchors) {
+          puffs.push({
+            x: a[0] + (rng() - 0.5) * 2,
+            y: a[1] - 2,
+            vx: 1.5 + rng() * 2.5,
+            vy: -7 - rng() * 4,
+            life: 0,
+            max: 2.2 + rng() * 1.6,
+            size: 5 + rng() * 4
+          });
+        }
+      }
+      for (const p of puffs) {
+        p.life += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy -= 1.2 * dt;
+      }
+      for (let i = puffs.length - 1; i >= 0; i--) {
+        if (puffs[i].life > puffs[i].max) puffs.splice(i, 1);
+      }
+    }
+    return puffs;
+  }
+
+  function puffColour(lx, ly, light) {
+    const r2 = Math.min(1, lx * lx + ly * ly);
+    const pnz = Math.sqrt(Math.max(0.12, 1 - r2));
+    let nx = SCR_R[0] * lx + SCR_U[0] * ly + VIEW[0] * pnz;
+    let ny = SCR_R[1] * lx + SCR_U[1] * ly + VIEW[1] * pnz;
+    let nz = SCR_R[2] * lx + SCR_U[2] * ly + VIEW[2] * pnz;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    const ndl = Math.max(0, nx * light.dir[0] + ny * light.dir[1] +
+      nz * light.dir[2]);
+    const sh = 0.16 + Math.min(1.25, ndl * light.intensity * 1.10);
+    const q = c => Math.round(Math.max(0, Math.min(255, c)) / 6) * 6;
+    return [
+      q(216 * sh * light.tint[0]),
+      q(222 * sh * light.tint[1]),
+      q(232 * sh * light.tint[2])
+    ];
+  }
+
+  function drawSmoke(ctx, comp, ox, oy, puffs, light) {
+    for (const p of puffs) {
+      const t = p.life / p.max;
+      if (t > 1) continue;
+      const alpha = 0.58 * (1 - t);
+      const sc = p.size > 6 ? 2 : 1;
+      const baseX = Math.round(ox + p.x) - 3 * sc;
+      const baseY = Math.round(oy + p.y) - 3 * sc;
+      for (let yy = 0; yy < 7; yy++) {
+        for (let xx = 0; xx < 7; xx++) {
+          const v = PUFF[yy][xx];
+          if (!v) continue;
+          const lx = (xx - 3) / 3.1;
+          const ly = (yy - 3) / 3.1;
+          const c = puffColour(lx, ly, light);
+          const a = (alpha * (0.55 + v * 0.15)).toFixed(3);
+          ctx.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] +
+            ',' + a + ')';
+          ctx.fillRect(baseX + xx * sc, baseY + yy * sc, sc, sc);
+        }
+      }
+    }
+  }
+
+  function renderSmokeHash(comp, on) {
+    const c = document.createElement('canvas');
+    c.width = CW;
+    c.height = CH;
+    drawComponent(c, comp, {
+      palette: 'p01', time: 12, doy: 172, snow: false,
+      normalView: false, grid: false, masks: false, onlyMask: false,
+      smoke: on, smokeTime: 3.0, seed: 1
+    });
+    return HK.hashBytes(c.getContext('2d').getImageData(0, 0, CW, CH).data);
+  }
+
+  const STRAW = HK.ramp('#d7a23a', 8);
+  function farmLUT(pal) {
+    return HK.buildLUT(pal, { straw: STRAW });
+  }
+
+  function renderRGBA(comp, opts) {
+    const o = opts || {};
+    if (o.normalView) return normalRGBA(comp);
+    const pal = HK.palettes.get(o.palette == null ? state.palette : o.palette);
+    const lut = farmLUT(pal);
+    return lightRGBA(comp, lut, o.time == null ? state.time : o.time,
+      o.phase || 0, {
+        snow: o.snow == null ? state.snow : o.snow,
+        doy: o.doy == null ? state.doy : o.doy
+      });
+  }
+
+  function drawComponent(canvas, comp, opts) {
+    const o = opts || {};
+    const ctx = canvas.getContext('2d');
+    const w = comp.width, h = comp.height;
+    const ox = Math.floor((CW - w) / 2), oy = Math.floor((CH - h) / 2);
+    const rgba = renderRGBA(comp, o);
+    ctx.clearRect(0, 0, CW, CH);
+    if (o.masks || o.onlyMask) {
+      const mask = offscreen(w, h, maskRGBA(comp));
+      if (o.onlyMask) {
+        ctx.drawImage(mask, ox, oy);
+      } else {
+        ctx.drawImage(offscreen(w, h, rgba), ox, oy);
+        ctx.globalAlpha = 0.45;
+        ctx.drawImage(mask, ox, oy);
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      ctx.drawImage(offscreen(w, h, rgba), ox, oy);
+    }
+    if (o.grid) drawGrid(ctx, comp, ox, oy);
+    if (o.smoke && !o.normalView && !o.onlyMask && !o.masks) {
+      const seed = o.seed == null ? state.seed : o.seed;
+      const simTime = o.smokeTime && o.smokeTime > 0
+        ? o.smokeTime : smokeClock;
+      const puffs = smokePuffsAt(comp, seed, simTime);
+      const light = lightFor(sunFor(o.time == null ? state.time : o.time,
+        o.doy == null ? state.doy : o.doy));
+      drawSmoke(ctx, comp, ox, oy, puffs, light);
+    }
+    return { ox: ox, oy: oy, rgba: rgba };
+  }
+
+  function paintSingle() {
+    current = HK.farmiso.paint({
+      asset: state.asset, rot: state.rot, style: state.style,
+      seed: state.seed
+    });
+    const canvas = document.getElementById('view');
+    const out = drawComponent(canvas, current, state);
+    canvas.style.width = (CW * state.zoom) + 'px';
+    canvas.style.height = (CH * state.zoom) + 'px';
+    showMetrics(out.rgba);
+  }
+
+  function animationLoop() {
+    animId = null;
+    if (!state.smoke || selftestMode || state.smokeFreeze) return;
+    smokeClock += 1 / 60;
+    paintSingle();
+    animId = requestAnimationFrame(animationLoop);
+  }
+  function ensureLoop() {
+    if (animId == null && state.smoke && !selftestMode &&
+        !state.smokeFreeze && !(state.smokeTime > 0)) {
+      animId = requestAnimationFrame(animationLoop);
+    }
+  }
+  function stopLoop() {
+    if (animId != null) {
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
+  }
+
+  function showMetrics(rgba) {
+    const m = current.metrics;
+    const pal = HK.palettes.get(state.palette);
+    const sun = sunFor(state.time, state.doy);
+    const phase = sun.twi > 0.9 ? 'Tag'
+      : (sun.twi < 0.1 ? 'Nacht' : 'Daemmerung');
+    const lines = [
+      'asset       ' + current.asset + '  ·  ' + current.kind +
+        '  ·  ' + m.scene.footprint[0] + '×' + m.scene.footprint[1] +
+        ' m  ·  ' + m.scene.storeys + ' Geschoss' +
+        (m.scene.storeys === 1 ? '' : 'e'),
+      'rot         ' + current.rot + '°  /  ' + current.style,
+      'palette     ' + pal.id + ' ' + pal.name,
+      'time        ' + state.time.toFixed(2) + ' h  ·  ' + phase +
+        '  ·  Fenster ' + (windowFactor(state.time) * 100).toFixed(0) + ' %',
+      'sprite      ' + m.sprite.w + '×' + m.sprite.h +
+        ' at ' + m.sprite.x + ',' + m.sprite.y,
+      'coverage    ' + (m.coverage * 100).toFixed(2) + ' % (' +
+        m.painted + '/' + m.masked + ')',
+      'windows     ' + current.windows.length +
+        '  ·  Tor ' + current.door.pixels + ' px',
+      'faces       ' + JSON.stringify(m.faces),
+      'bands       ' + m.bands + '   outline ' + current.outline + ' px',
+      'index hash  ' + m.hash,
+      'rgba hash   ' + HK.hashBytes(rgba)
+    ];
+    const el = document.getElementById('metrics');
+    if (el) el.textContent = lines.join('\n');
+  }
+
+  function fillPalette() {
+    const pal = document.getElementById('palette');
+    if (!pal || pal.options.length) return;
+    for (const p of HK.palettes.list()) {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.id + ' · ' + p.name;
+      pal.appendChild(o);
+    }
+  }
+
+  function syncControls() {
+    const info = HK.farmiso.info(state.asset);
+    const house = info && info.kind === 'house';
+    const style = document.getElementById('style');
+    if (style) {
+      style.disabled = !house;
+      style.value = house ? state.style : 'wood';
+    }
+    const smoke = document.getElementById('smoke');
+    if (smoke) {
+      smoke.disabled = !house;
+      smoke.checked = house && state.smoke;
+    }
+  }
+
+  function download(name, url) {
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function exportPng(indexMode) {
+    const w = current.width, h = current.height;
+    const rgba = indexMode
+      ? new Uint8ClampedArray(current.index.toIndexRGBA())
+      : renderRGBA(current, state);
+    const c = offscreen(w, h, rgba);
+    download('farm_iso_' + current.asset + '_' + current.rot + '_' +
+      current.style + '_' + state.palette +
+      (indexMode ? '_index' : '') + '.png',
+      c.toDataURL('image/png'));
+  }
+
+  function exportJson() {
+    const m = current.metrics;
+    const payload = {
+      version: 'v1-farm-iso-light/1', asset: current.asset,
+      kind: current.kind, footprint: current.footprint,
+      storeys: current.storeys, rot: current.rot, style: current.style,
+      palette: state.palette, time: state.time, doy: state.doy,
+      seed: state.seed, sprite: m.sprite, coverage: m.coverage,
+      faces: m.faces, bands: m.bands, outline: current.outline,
+      index_hash: m.hash, windows: current.windows.length,
+      door: current.door, barnDoor: current.barnDoor, hay: current.hay
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)],
+      { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    download('farm_iso_' + current.asset + '_' + current.rot + '.json', url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function selftest() {
+    const out = [];
+    let failed = 0;
+    const check = (name, ok, detail) => {
+      if (!ok) failed++;
+      out.push((ok ? 'PASS ' : 'FAIL ') + name +
+        (detail == null ? '' : ' :: ' + JSON.stringify(detail)));
+    };
+    const list = HK.farmiso.assets();
+    const rots = [0, 90, 180, 270];
+    const paint = (asset, rot, opt) => HK.farmiso.paint({
+      asset: asset, rot: rot, style: (opt && opt.style) || 'fachwerk',
+      seed: (opt && opt.seed) || 1
+    });
+    const all = [];
+    for (const asset of list) {
+      for (const rot of rots) all.push(paint(asset, rot));
+    }
+    check('0. Daten 3 Assets x 4 Rotationen = 12 Ansichten',
+      list.length === 3 && all.length === 12, [list, all.length]);
+    const d1 = paint('detached', 0);
+    const d2 = paint('detached', 0);
+    check('1. Determinismus Index-Hash',
+      d1.metrics.hash === d2.metrics.hash,
+      [d1.metrics.hash, d2.metrics.hash]);
+    check('2. 100 % Maskendeckung',
+      all.every(c => c.metrics.coverage === 1),
+      all.map(c => [c.asset, c.rot, c.metrics.painted, c.metrics.masked]));
+    const polyOk = all.every(c => {
+      const fs = c.metrics.scene.faces_px || {};
+      const ns = c.metrics.scene.faces_normal || {};
+      for (const fid of ['1', '2', '3', '4', '5', '6', '7', '8', '20']) {
+        if (!fs[fid] || !ns[fid] || fs[fid].length !== ns[fid].length) {
+          return false;
+        }
+      }
+      return true;
+    });
+    let normalBad = 0;
+    for (const c of all) {
+      for (let i = 0; i < c.width * c.height; i++) {
+        if (!c.index.data[i]) continue;
+        const nx = c.normals[i * 3];
+        const ny = c.normals[i * 3 + 1];
+        const nz = c.normals[i * 3 + 2];
+        if (nx * nx + ny * ny + nz * nz < 0.5) normalBad++;
+      }
+    }
+    check('3. Normalen + Polygone vollstaendig',
+      polyOk && normalBad === 0, [polyOk, normalBad]);
+    const want = { detached: [5, 7], barn: [7, 10], shed: [4, 6] };
+    const fpOk = list.every(asset => {
+      const c = paint(asset, 0);
+      const m = c.metrics.scene, p = m.house_px;
+      const W = want[asset][0], D = want[asset][1];
+      return m.footprint[0] === W && m.footprint[1] === D &&
+        Math.abs((p.x1 - p.x0) - (W + D) * 16) <= 1.5 &&
+        Math.abs((p.y1 - p.y0) - (W + D) * 8) <= 1.5;
+    });
+    check('4. Footprints 5x7 / 7x10 / 4x6', fpOk,
+      list.map(a => [a, paint(a, 0).metrics.scene.footprint,
+        paint(a, 0).metrics.scene.house_px]));
+    const rotHashes = {};
+    for (const asset of list) {
+      rotHashes[asset] = rots.map(r => paint(asset, r).metrics.hash);
+    }
+    check('5. 4 Rotationen je Asset verschieden',
+      list.every(a => new Set(rotHashes[a]).size === 4), rotHashes);
+    const detWins = {};
+    for (const rot of rots) {
+      const c = paint('detached', rot);
+      for (const w of c.windows) {
+        if (!detWins[w.fid]) detWins[w.fid] = {};
+        if (!detWins[w.fid][w.storey]) detWins[w.fid][w.storey] = [];
+        detWins[w.fid][w.storey].push(w.x);
+      }
+    }
+    const sorted = xs => Array.from(new Set(xs || [])).sort((a, b) => a - b);
+    const detDoor = paint('detached', 0).door.pixels;
+    const detDoor180 = paint('detached', 180).door.pixels;
+    let winOk = d1.storeys === 2 && detDoor > 0 && detDoor180 === 0;
+    for (const fid of [1, 2]) {
+      const wantN = 4;
+      for (const s of [0, 1]) {
+        const xs = sorted(detWins[fid] && detWins[fid][s]);
+        if (xs.length !== wantN) winOk = false;
+      }
+      if (JSON.stringify(sorted(detWins[fid] && detWins[fid][0])) !==
+          JSON.stringify(sorted(detWins[fid] && detWins[fid][1]))) {
+        winOk = false;
+      }
+    }
+    for (const fid of [3, 4]) {
+      for (const s of [0, 1]) {
+        const xs = sorted(detWins[fid] && detWins[fid][s]);
+        if (xs.length !== 2) winOk = false;
+      }
+      if (JSON.stringify(sorted(detWins[fid] && detWins[fid][0])) !==
+          JSON.stringify(sorted(detWins[fid] && detWins[fid][1]))) {
+        winOk = false;
+      }
+    }
+    check('6. Detached 2 Geschosse, Fenster alle Seiten 4/4/2/2',
+      winOk, { storeys: d1.storeys, door: detDoor, door180: detDoor180,
+        wins: detWins });
+    const barn = paint('barn', 0);
+    check('7. Barn-Tor vorhanden',
+      barn.barnDoor.pixels > 0 && (barn.metrics.faces[40] || 0) > 0 &&
+      barn.hay.pixels > 0,
+      [barn.barnDoor, barn.hay, barn.metrics.faces[40]]);
+    check('8. Shed 1 Geschoss',
+      paint('shed', 0).storeys === 1, paint('shed', 0).storeys);
+    const lut = farmLUT(HK.palettes.get('p01'));
+    check('9. Schnee (nz>0.38) veraendert alle Sprites', all.every(c => {
+      const clear = lightRGBA(c, lut, 12, 0, { snow: false, doy: 172 });
+      const snow = lightRGBA(c, lut, 12, 0, { snow: true, doy: 172 });
+      return HK.hashBytes(clear) !== HK.hashBytes(snow);
+    }), all.map(c => [c.asset, c.rot]));
+    const houseComp = paint('detached', 0);
+    const puffsA = smokePuffsAt(houseComp, 1, 3.0);
+    const puffsB = smokePuffsAt(houseComp, 1, 3.0);
+    const smokeOn = renderSmokeHash(houseComp, true);
+    const smokeOff = renderSmokeHash(houseComp, false);
+    check('10. Rauch detached an/aus + deterministisch',
+      chimneyAnchors(houseComp).length > 0 && puffsA.length > 0 &&
+      smokeOn !== smokeOff &&
+      JSON.stringify(puffsA) === JSON.stringify(puffsB),
+      [chimneyAnchors(houseComp).length, puffsA.length, smokeOn, smokeOff]);
+    const noSmoke = ['barn', 'shed'].every(a =>
+      chimneyAnchors(paint(a, 0)).length === 0 &&
+      smokePuffsAt(paint(a, 0), 1, 3.0).length === 0 &&
+      renderSmokeHash(paint(a, 0), true) === renderSmokeHash(paint(a, 0), false));
+    check('11. Rauch nur Wohnhaus', noSmoke, null);
+    const winSig = c => JSON.stringify((c.windows || []).map(w =>
+      [w.fid, w.storey, w.x, w.y]));
+    const seedKeys = new Set();
+    const seedInfo = [];
+    for (let seed = 1; seed <= 5; seed++) {
+      const c = paint('detached', 0, { seed: seed });
+      seedKeys.add(winSig(c));
+      seedInfo.push([seed, c.pattern || null, c.windows.length]);
+    }
+    check('12. Haus-Fenster variieren mit Seed',
+      seedKeys.size >= 2, [seedKeys.size, seedInfo]);
+    const mixed = paint('detached', 0, { style: 'mixed' });
+    const st = mixed.metrics.storeys;
+    const lowerTotal = st.pixels[0] || 0;
+    const lowerStone = st.stone[0] || 0;
+    let upperTotal = 0, upper = 0;
+    for (let k = 1; k < st.pixels.length; k++) {
+      upperTotal += st.pixels[k] || 0;
+      upper += st.upper[k] || 0;
+    }
+    const mixedOk = HK.farmiso.mixedAllowed(1) === false &&
+      HK.farmiso.mixedAllowed(2) === true &&
+      mixed.style === 'mixed' && lowerTotal > 0 &&
+      lowerStone / lowerTotal >= 0.55 && upperTotal > 0 &&
+      upper / upperTotal >= 0.55;
+    check('13. Mixed nur 2+ Geschosse, unten Stein / oben Fachwerk',
+      mixedOk, [mixed.style, lowerStone, lowerTotal, upper, upperTotal]);
+    out.push(failed ? 'FARM_ISO_FAILED ' + failed : 'FARM_ISO_OK');
+    const pre = document.getElementById('selftest');
+    if (pre) {
+      pre.textContent = out.join('\n');
+      pre.className = failed ? 'bad' : 'ok';
+    }
+    HK.farmSelftestText = out.join('\n');
+    return { failed: failed, text: out.join('\n') };
+  }
+
+  function bind() {
+    fillPalette();
+    const set = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.value = value;
+    };
+    set('asset', state.asset);
+    set('rot', String(state.rot));
+    set('style', state.style);
+    set('palette', state.palette);
+    set('zoom', String(state.zoom));
+    set('seed', String(state.seed));
+    set('time', String(state.time));
+    set('doy', String(state.doy));
+    const timeOut = document.getElementById('timeOut');
+    if (timeOut) timeOut.textContent = state.time.toFixed(1) + ' h';
+    const doyOut = document.getElementById('doyOut');
+    if (doyOut) doyOut.textContent = 'Tag ' + state.doy;
+    for (const key of ['grid', 'masks', 'onlyMask', 'normalView', 'snow',
+      'smoke']) {
+      const el = document.getElementById(key);
+      if (el) el.checked = state[key];
+    }
+    syncControls();
+    const rerender = () => {
+      writeState();
+      paintSingle();
+      if (state.smoke && !state.smokeFreeze && !(state.smokeTime > 0)) {
+        ensureLoop();
+      } else {
+        stopLoop();
+      }
+    };
+    document.getElementById('asset').onchange = e => {
+      state.asset = e.target.value;
+      const kind = kindOf(state.asset);
+      state.smoke = kind === 'house' ? smokePref : false;
+      state.style = kind === 'house' ? state.style : 'wood';
+      syncControls();
+      rerender();
+    };
+    document.getElementById('rot').onchange = e => {
+      state.rot = parseInt(e.target.value, 10) || 0;
+      rerender();
+    };
+    document.getElementById('style').onchange = e => {
+      state.style = e.target.value;
+      rerender();
+    };
+    document.getElementById('palette').onchange = e => {
+      state.palette = e.target.value;
+      rerender();
+    };
+    document.getElementById('zoom').onchange = e => {
+      state.zoom = num(e.target.value, 2.5);
+      rerender();
+    };
+    document.getElementById('seed').oninput = e => {
+      state.seed = parseInt(e.target.value, 10) || 1;
+      rerender();
+    };
+    document.getElementById('time').oninput = e => {
+      state.time = parseFloat(e.target.value) || 0;
+      if (timeOut) timeOut.textContent = state.time.toFixed(1) + ' h';
+      rerender();
+    };
+    document.getElementById('doy').oninput = e => {
+      state.doy = parseInt(e.target.value, 10) || 172;
+      if (doyOut) doyOut.textContent = 'Tag ' + state.doy;
+      rerender();
+    };
+    for (const key of ['grid', 'masks', 'onlyMask', 'normalView', 'snow',
+      'smoke']) {
+      const el = document.getElementById(key);
+      if (el) el.onchange = e => {
+        state[key] = e.target.checked;
+        if (key === 'smoke') {
+          smokePref = e.target.checked;
+          state.smoke = kindOf(state.asset) === 'house' && smokePref;
+          smokeClock = 0;
+        }
+        rerender();
+      };
+    }
+    document.getElementById('copy').onclick = () => {
+      navigator.clipboard.writeText(location.href);
+    };
+    document.getElementById('png').onclick = () => exportPng(false);
+    document.getElementById('idx').onclick = () => exportPng(true);
+    document.getElementById('json').onclick = exportJson;
+    document.getElementById('runTest').onclick = () => selftest();
+  }
+
+  function main() {
+    readState();
+    selftestMode = qs().get('selftest') === '1';
+    smokeClock = state.smokeTime || 0;
+    if (qs().get('shot') === '1') {
+      document.body.classList.add('shot');
+      if (!(state.zoom > 0)) state.zoom = 2.0;
+      paintSingle();
+      return;
+    }
+    bind();
+    paintSingle();
+    if (selftestMode) {
+      selftest();
+    } else {
+      const pre = document.getElementById('selftest');
+      if (pre) pre.textContent =
+        'Selbsttest: ?selftest=1 anhaengen oder Button druecken.';
+      ensureLoop();
+    }
+  }
+
+  main();
+})();
+</script>
+</body>
+</html>

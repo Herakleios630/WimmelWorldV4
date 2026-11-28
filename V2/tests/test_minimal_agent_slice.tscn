@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_minimal_agent_slice.gd" id="1_test_minimal_agent_slice"]
+
+[node name="TestMinimalAgentSlice" type="Node"]
+script = ExtResource("1_test_minimal_agent_slice")

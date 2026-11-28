@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Craft L-House Shot</title>
+<style>
+  :root { --bg:#12161c; --fg:#e6e9ef; --mut:#9aa5b4; --acc:#e0a64b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body {
+    background:
+      radial-gradient(circle at 50% 35%, #1d2632 0%, var(--bg) 62%),
+      repeating-conic-gradient(#161b22 0% 25%, #1a2028 0% 50%) 0 0/32px 32px;
+    color:var(--fg); font:14px/1.4 Consolas, "Courier New", monospace;
+    display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:18px; overflow:hidden;
+  }
+  #frame {
+    padding:16px; border:1px solid #2f3946; border-radius:8px;
+    background:rgba(10,13,18,.45); box-shadow:0 12px 40px rgba(0,0,0,.45);
+  }
+  canvas { display:block; image-rendering:pixelated; }
+  #caption { color:var(--mut); letter-spacing:.03em; text-align:center; }
+  #caption b { color:var(--acc); font-weight:600; }
+  #caption span { color:var(--fg); }
+</style>
+</head>
+<body>
+<div id="frame"><canvas id="view"></canvas></div>
+<div id="caption"></div>
+<script src="../housekit/core.js"></script>
+<script src="../housekit/palettes.js"></script>
+<script src="craft_iso_data.js"></script>
+<script src="paint_craft_iso.js"></script>
+<script>
+(function () {
+  'use strict';
+  const q = new URLSearchParams(location.search);
+  const img = HK.craftiso;
+  const trade = q.get('trade') || img.trades()[0];
+  const rot = parseInt(q.get('rot') || '0', 10) || 0;
+  const time = q.get('time') == null ? 12 : parseFloat(q.get('time'));
+  const doy = q.get('doy') == null ? 172 : parseInt(q.get('doy'), 10);
+  const style = q.get('style') || 'fachwerk';
+  const palette = q.get('palette') || img.paletteFor(trade);
+  const zoom = parseInt(q.get('zoom') || '4', 10) || 4;
+  const snow = q.get('snow') === '1';
+  const normal = q.get('normal') === '1';
+  const focus = q.get('focus') || '';
+  const phase = q.get('phase') == null ? 1.35 : parseFloat(q.get('phase'));
+  const fxq = {};
+  for (const key of ['fire', 'smoke', 'sparks']) {
+    if (q.get(key) != null) fxq[key] = q.get(key) === '1';
+  }
+  const fx = img.resolveFx(trade, fxq);
+  const comp = img.paint({ trade: trade, rot: rot, style: style, seed: 1,
+    fx: fx });
+  const lut = HK.buildLUT(HK.palettes.get(palette));
+  const rgba = normal
+    ? img.normalRGBA(comp)
+    : img.lightRGBA(comp, lut, { time: time, doy: doy, snow: snow,
+      phase: phase, fx: fx, seed: 1 });
+  let s = comp.metrics.sprite;
+  if (focus === 'fire') {
+    const fp = [];
+    for (let i = 0; i < comp.emissive.length; i++) {
+      if (comp.emissive[i] === 2) fp.push(i);
+    }
+    if (fp.length) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      for (const i of fp) {
+        const x = i % comp.width, y = (i / comp.width) | 0;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+      x0 = Math.max(0, x0 - 34); y0 = Math.max(0, y0 - 44);
+      x1 = Math.min(comp.width - 1, x1 + 34);
+      y1 = Math.min(comp.height - 1, y1 + 34);
+      s = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    }
+  }
+  const pad = 14;
+  const cw = s.w + pad * 2, ch = s.h + pad * 2;
+  const crop = new Uint8ClampedArray(cw * ch * 4);
+  for (let y = 0; y < s.h; y++) {
+    for (let x = 0; x < s.w; x++) {
+      const si = ((y + s.y) * comp.width + (x + s.x)) * 4;
+      const di = ((y + pad) * cw + (x + pad)) * 4;
+      crop[di] = rgba[si];
+      crop[di + 1] = rgba[si + 1];
+      crop[di + 2] = rgba[si + 2];
+      crop[di + 3] = rgba[si + 3];
+    }
+  }
+  const cv = document.getElementById('view');
+  cv.width = cw;
+  cv.height = ch;
+  cv.style.width = (cw * zoom) + 'px';
+  cv.style.height = (ch * zoom) + 'px';
+  cv.getContext('2d').putImageData(new ImageData(crop, cw, ch), 0, 0);
+  if (!normal && fx.smoke) {
+    const smoke = img.smokeRGBA(comp, { time: time, doy: doy, phase: phase,
+      fx: fx, seed: 1 });
+    const sc = document.createElement('canvas');
+    sc.width = comp.width;
+    sc.height = comp.height;
+    sc.getContext('2d').putImageData(
+      new ImageData(smoke, comp.width, comp.height), 0, 0);
+    cv.getContext('2d').drawImage(sc, pad - s.x, pad - s.y);
+  }
+  const info = img.tradeInfo(trade) || {};
+  const sun = img.sunFor(time, doy);
+  const dayPhase = sun.twi > 0.9 ? 'Tag' : (sun.twi < 0.1 ? 'Nacht' : 'Daemmerung');
+  const fxText = (fx.fire ? ' · Feuer' : '') + (fx.smoke ? ' · Rauch' : '') +
+    (fx.sparks ? ' · Funken' : '');
+  document.getElementById('caption').innerHTML =
+    '<b>' + (info.name || trade) + '</b> <span>' + trade + '</span> · ' +
+    rot + '&deg; · ' + (normal ? 'Normal Map' : (dayPhase + ' ' +
+      time.toFixed(1) + ' h')) + ' · ' + style + ' · ' + palette +
+    (snow ? ' · Schnee' : '') + fxText;
+  document.documentElement.setAttribute('data-ready', '1');
+})();
+</script>
+</body>
+</html>

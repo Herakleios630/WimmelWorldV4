@@ -1,0 +1,9 @@
+{
+  "id": "valley",
+  "display_name": "Valley",
+  "color": [92, 148, 74],
+  "species_id": "human",
+  "trait_ids": [
+    "calm_under_pressure"
+  ]
+}

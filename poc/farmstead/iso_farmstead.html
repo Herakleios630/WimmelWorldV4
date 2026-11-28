@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Farmstead ISO · HK.Pipe</title>
+<style>
+  :root { --bg:#15181d; --panel:#1e232b; --line:#2c333d; --fg:#d9dee6;
+          --mut:#8d98a7; --acc:#d9a24a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:13px/1.45 Consolas, "Courier New", monospace; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line);
+           display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0; color:var(--acc); }
+  header .st { color:var(--mut); }
+  main { display:flex; gap:16px; padding:16px; align-items:flex-start; }
+  .panel { background:var(--panel); border:1px solid var(--line);
+           border-radius:6px; padding:12px; }
+  #controls { width:258px; flex:0 0 auto; }
+  label { display:block; color:var(--mut); font-size:11px;
+          text-transform:uppercase; letter-spacing:.04em; margin:10px 0 3px; }
+  select, button, input[type=number] {
+    width:100%; background:#252b34; color:var(--fg);
+    border:1px solid #3a424e; border-radius:4px; padding:6px 8px;
+    font:inherit; }
+  input[type=range] { width:100%; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  .checks label { display:flex; gap:8px; align-items:center; margin:6px 0;
+                  color:var(--fg); text-transform:none; font-size:12px; }
+  .checks input { width:auto; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  #frame { background:
+      repeating-conic-gradient(#20252c 0% 25%, #262c35 0% 50%) 0 0/16px 16px;
+      border:1px solid var(--line); border-radius:6px; padding:10px;
+      display:inline-block; line-height:0; }
+  canvas { display:block; image-rendering:pixelated; }
+  #metrics { margin-top:10px; color:var(--mut); font-size:11px;
+             white-space:pre-wrap; }
+  #side { width:330px; flex:0 0 auto; }
+  #selftest { white-space:pre-wrap; font-size:11px; color:var(--mut);
+              max-height:520px; overflow:auto; }
+  .ok { color:#79c07a; } .bad { color:#d66; }
+  body.shot { background:#15181d; }
+  body.shot header, body.shot #controls, body.shot #side,
+  body.shot #metrics { display:none; }
+  body.shot main { padding:0; gap:0; display:block; }
+  body.shot #frame { padding:0; border:0; border-radius:0;
+                     background:transparent; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Farmstead ISO · HK.Pipe</h1>
+  <span class="st">farm_L 9×9 · farm_U 10×10 · Reetdach · Per-Face-Licht · Schnee · Normal-View</span>
+</header>
+<main>
+  <section class="panel" id="controls">
+    <label for="asset">Asset</label>
+    <select id="asset"></select>
+    <label for="rot">Rotation</label>
+    <select id="rot">
+      <option value="0">0°</option>
+      <option value="90">90°</option>
+      <option value="180">180°</option>
+      <option value="270">270°</option>
+    </select>
+    <label for="style">Bauweise</label>
+    <select id="style">
+      <option value="fachwerk">Fachwerk</option>
+      <option value="stone">Stein</option>
+      <option value="wood">Holz</option>
+      <option value="mixed">Gemischt</option>
+    </select>
+    <label for="palette">Palette</label>
+    <select id="palette"></select>
+    <label for="seed">Seed</label>
+    <input id="seed" type="number" min="1" max="9999" step="1" value="1">
+    <label for="zoom">Zoom</label>
+    <select id="zoom">
+      <option>1</option><option selected>2</option><option>3</option>
+      <option>4</option><option>5</option><option>6</option><option>8</option>
+    </select>
+    <label for="time">Tageszeit <span id="timeOut">10.5 h</span></label>
+    <input id="time" type="range" min="0" max="24" step="0.25" value="10.5">
+    <label for="doy">Jahrestag <span id="doyOut">Tag 250</span></label>
+    <input id="doy" type="range" min="1" max="365" step="1" value="250">
+    <label for="snow">Schnee <span id="snowOut">0 %</span></label>
+    <input id="snow" type="range" min="0" max="1" step="0.05" value="0">
+    <div class="checks">
+      <label><input type="checkbox" id="grid"> Bodengitter</label>
+      <label><input type="checkbox" id="masks"> Face-IDs</label>
+      <label><input type="checkbox" id="normalView"> Normal-View</label>
+      <label><input type="checkbox" id="wire"> Kontur</label>
+    </div>
+    <label>Aktionen</label>
+    <button id="copy">Link kopieren</button>
+    <div class="row" style="margin-top:8px">
+      <button id="png">PNG</button>
+      <button id="idx">Index-PNG</button>
+    </div>
+    <button id="json" style="margin-top:8px">JSON</button>
+    <button id="selftestBtn" style="margin-top:8px">Selbsttest</button>
+  </section>
+
+  <section>
+    <div id="frame"><canvas id="view" width="380" height="246"></canvas></div>
+    <div id="metrics"></div>
+  </section>
+
+  <section class="panel" id="side">
+    <label>Selbsttest</label>
+    <div id="selftest">?</div>
+  </section>
+</main>
+
+<script src="../housekit/core.js"></script>
+<script src="../housekit/palettes.js"></script>
+<script src="../housekit/ephem.js"></script>
+<script src="../_pipeline/pipeline.js"></script>
+<script src="farmstead_iso_data.js"></script>
+<script src="paint_farmstead_iso.js"></script>
+<script>
+(function () {
+  'use strict';
+  const HK = window.HK;
+  const P = HK.farmstead;
+  const q = new URLSearchParams(location.search);
+  const shot = q.has('shot');
+  const el = id => document.getElementById(id);
+  const state = {
+    asset: q.get('asset') || Object.keys(P.assets())[0] || 'farm_L',
+    rot: parseInt(q.get('rot') || '0', 10),
+    style: q.get('style') || 'fachwerk',
+    palette: q.get('palette') || 'p01',
+    seed: parseInt(q.get('seed') || '1', 10),
+    zoom: parseInt(q.get('zoom') || (shot ? '3' : '2'), 10),
+    time: parseFloat(q.get('time') || '10.5'),
+    doy: parseInt(q.get('doy') || '250', 10),
+    snow: parseFloat(q.get('snow') || '0'),
+    masks: q.get('mode') === 'masks' || q.has('masks'),
+    normalView: q.get('mode') === 'normal' || q.has('normal'),
+    grid: q.has('grid'),
+    wire: q.has('wire'),
+    last: null
+  };
+  if (q.get('mode') === 'snow') state.snow = 1;
+
+  function fillAssets() {
+    const sel = el('asset');
+    const names = Object.keys(P.assets());
+    sel.innerHTML = '';
+    for (const n of names) {
+      const o = document.createElement('option');
+      o.value = n; o.textContent = n;
+      sel.appendChild(o);
+    }
+    sel.value = state.asset;
+  }
+
+  function fillPalettes() {
+    const sel = el('palette');
+    sel.innerHTML = '';
+    for (const p of HK.palettes.list()) {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.id + ' · ' + p.name;
+      sel.appendChild(o);
+    }
+    sel.value = state.palette;
+  }
+
+  function worldToPx(x, y, z, rot, m) {
+    const a = rot * Math.PI / 180;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const c = m.center || [(m.parcel ? m.parcel[0] : 9) / 2,
+      (m.parcel ? m.parcel[1] : 9) / 2];
+    const dx = x - c[0], dy = y - c[1];
+    const rx = c[0] + dx * ca - dy * sa;
+    const ry = c[1] + dx * sa + dy * ca;
+    const u = (rx - ry) * 16;
+    const v = -(rx + ry) * 8 + 9 * z;
+    return [u - m.u0, (m.v0 + m.size[1]) - v];
+  }
+
+  function drawGrid(ctx, p, zoom) {
+    const m = p.metrics.scene;
+    const pw = (m.parcel && m.parcel[0]) || 9;
+    const ph = (m.parcel && m.parcel[1]) || 9;
+    ctx.save();
+    ctx.lineWidth = 1;
+    for (let k = 0; k <= pw + ph; k++) {
+      ctx.strokeStyle = k % 3 === 0 ? 'rgba(255,255,255,0.26)'
+        : 'rgba(255,255,255,0.13)';
+      if (k <= pw) {
+        const a = worldToPx(k, 0, 0.02, p.rot, m);
+        const b = worldToPx(k, ph, 0.02, p.rot, m);
+        ctx.beginPath();
+        ctx.moveTo(a[0] * zoom, a[1] * zoom);
+        ctx.lineTo(b[0] * zoom, b[1] * zoom);
+        ctx.stroke();
+      }
+      if (k <= ph) {
+        const a = worldToPx(0, k, 0.02, p.rot, m);
+        const b = worldToPx(pw, k, 0.02, p.rot, m);
+        ctx.beginPath();
+        ctx.moveTo(a[0] * zoom, a[1] * zoom);
+        ctx.lineTo(b[0] * zoom, b[1] * zoom);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    const p = P.paint({
+      asset: state.asset, rot: state.rot, style: state.style,
+      seed: state.seed
+    });
+    const lut = P.lutFor(state.palette);
+    let rgba;
+    if (state.masks) {
+      rgba = P.maskRGBA(p);
+    } else if (state.normalView) {
+      rgba = P.normalRGBA(p);
+    } else if (state.snow > 0) {
+      rgba = P.snowRGBA(p, state.snow,
+        { lut: lut, time: state.time, doy: state.doy,
+          palette: state.palette }).rgba;
+    } else {
+      rgba = P.litRGBA(p, { lut: lut, time: state.time,
+        doy: state.doy, palette: state.palette });
+    }
+    const off = document.createElement('canvas');
+    off.width = p.width; off.height = p.height;
+    const octx = off.getContext('2d');
+    const img = octx.createImageData(p.width, p.height);
+    img.data.set(rgba);
+    octx.putImageData(img, 0, 0);
+    const c = el('view');
+    const zoom = Math.max(1, state.zoom | 0);
+    c.width = p.width * zoom;
+    c.height = p.height * zoom;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(off, 0, 0, c.width, c.height);
+    if (state.grid) drawGrid(ctx, p, zoom);
+    if (state.wire) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5, 0.5, c.width - 1, c.height - 1);
+      ctx.restore();
+    }
+    state.last = p;
+    const met = p.metrics;
+    el('metrics').textContent =
+      state.asset + ' rot ' + p.rot + ' · ' + p.width + '×' + p.height +
+      ' · zoom ' + zoom + '×\n' +
+      'sprite ' + (met.sprite ? met.sprite.w + '×' + met.sprite.h : '-') +
+      ' · coverage ' + (met.coverage * 100).toFixed(2) + ' % · ' +
+      'windows ' + met.windows + ' · outline ' + met.outline + '\n' +
+      'bands ' + met.bands + ' · hash ' + met.hash +
+      ' · paint ' + met.paint_ms + ' ms';
+    el('timeOut').textContent = state.time.toFixed(2) + ' h';
+    el('doyOut').textContent = 'Tag ' + state.doy;
+    el('snowOut').textContent = Math.round(state.snow * 100) + ' %';
+    if (shot) document.title = 'FARMSTEAD_SHOT_READY';
+  }
+
+  function syncFromUI() {
+    state.asset = el('asset').value;
+    state.rot = parseInt(el('rot').value, 10);
+    state.style = el('style').value;
+    state.palette = el('palette').value;
+    state.seed = parseInt(el('seed').value, 10) || 1;
+    state.zoom = parseInt(el('zoom').value, 10) || 1;
+    state.time = parseFloat(el('time').value);
+    state.doy = parseInt(el('doy').value, 10);
+    state.snow = parseFloat(el('snow').value);
+    state.masks = el('masks').checked;
+    state.normalView = el('normalView').checked;
+    state.grid = el('grid').checked;
+    state.wire = el('wire').checked;
+  }
+
+  function syncToUI() {
+    el('asset').value = state.asset;
+    el('rot').value = String(state.rot);
+    el('style').value = state.style;
+    el('palette').value = state.palette;
+    el('seed').value = String(state.seed);
+    el('zoom').value = String(state.zoom);
+    el('time').value = String(state.time);
+    el('doy').value = String(state.doy);
+    el('snow').value = String(state.snow);
+    el('masks').checked = state.masks;
+    el('normalView').checked = state.normalView;
+    el('grid').checked = state.grid;
+    el('wire').checked = state.wire;
+  }
+
+  function runSelftest() {
+    const text = P.selftest(state.asset);
+    const pre = el('selftest');
+    pre.textContent = text;
+    pre.className = text.indexOf('FARMSTEAD_ISO_OK') >= 0 ? 'ok' : 'bad';
+    window.__FARMSTEAD_SELFTEST__ = text;
+  }
+
+  function savePng(name, rgba, w, h) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    img.data.set(rgba);
+    ctx.putImageData(img, 0, 0);
+    const a = document.createElement('a');
+    a.download = name;
+    a.href = c.toDataURL('image/png');
+    a.click();
+  }
+
+  function wireUI() {
+    el('asset').addEventListener('change', () => { syncFromUI(); render(); });
+    el('rot').addEventListener('change', () => { syncFromUI(); render(); });
+    el('style').addEventListener('change', () => { syncFromUI(); render(); });
+    el('palette').addEventListener('change', () => { syncFromUI(); render(); });
+    el('seed').addEventListener('change', () => { syncFromUI(); render(); });
+    el('zoom').addEventListener('change', () => { syncFromUI(); render(); });
+    el('time').addEventListener('input', () => { syncFromUI(); render(); });
+    el('doy').addEventListener('input', () => { syncFromUI(); render(); });
+    el('snow').addEventListener('input', () => { syncFromUI(); render(); });
+    for (const id of ['masks', 'normalView', 'grid', 'wire']) {
+      el(id).addEventListener('change', () => { syncFromUI(); render(); });
+    }
+    el('png').addEventListener('click', () => {
+      const p = state.last;
+      if (!p) return;
+      const rgba = P.litRGBA(p, { lut: P.lutFor(state.palette),
+        time: state.time, doy: state.doy, palette: state.palette });
+      savePng('farmstead_' + state.asset + '_' + state.rot + '.png',
+        rgba, p.width, p.height);
+    });
+    el('idx').addEventListener('click', () => {
+      const p = state.last;
+      if (!p) return;
+      savePng('farmstead_' + state.asset + '_' + state.rot + '_index.png',
+        P.lumRGBA(p, { lut: P.lutFor(state.palette) }), p.width, p.height);
+    });
+    el('json').addEventListener('click', () => {
+      const p = state.last;
+      if (!p) return;
+      const data = {
+        asset: state.asset, rot: state.rot, style: state.style,
+        seed: state.seed, palette: state.palette, time: state.time,
+        doy: state.doy, snow: state.snow,
+        metrics: {
+          size: [p.width, p.height], sprite: p.metrics.sprite,
+          coverage: p.metrics.coverage, windows: p.metrics.windows,
+          bands: p.metrics.bands, hash: p.metrics.hash,
+          paint_ms: p.metrics.paint_ms
+        }
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)],
+        { type: 'application/json' });
+      const a = document.createElement('a');
+      a.download = 'farmstead_' + state.asset + '_' + state.rot + '.json';
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    el('copy').addEventListener('click', () => {
+      const u = new URL(location.href);
+      u.search = '';
+      const p = new URLSearchParams();
+      p.set('asset', state.asset); p.set('rot', state.rot);
+      p.set('style', state.style); p.set('palette', state.palette);
+      p.set('seed', state.seed); p.set('zoom', state.zoom);
+      p.set('time', state.time); p.set('doy', state.doy);
+      p.set('snow', state.snow);
+      if (state.masks) p.set('masks', '1');
+      if (state.normalView) p.set('normal', '1');
+      if (state.grid) p.set('grid', '1');
+      p.set('seed', state.seed);
+      u.search = '?' + p.toString();
+      if (navigator.clipboard) navigator.clipboard.writeText(u.href);
+      else location.href = u.href;
+    });
+    el('selftestBtn').addEventListener('click', runSelftest);
+  }
+
+  fillAssets();
+  fillPalettes();
+  syncToUI();
+  wireUI();
+  if (shot) document.body.classList.add('shot');
+  render();
+  if (!shot) runSelftest();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/benchmark_navigation_profile.gd" id="1_benchmark_navigation_profile"]
+
+[node name="BenchmarkNavigationProfile" type="Node"]
+script = ExtResource("1_benchmark_navigation_profile")
