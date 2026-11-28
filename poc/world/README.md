@@ -3646,5 +3646,462 @@ Default-AOI 1024 @504,499:
 - Der Default-AOI 504,499 enthaelt zwei getrennte Wassergruppen im Fenster
   (`waterBandComponents=2`); Isolation und duenne Ketten sind dennoch `0`.
 
+## W2 - Wasserflaechen am Zusammenfluss verschmelzen (2026-11-28)
+
+### Ansatz
+
+- Konfluenzknoten werden aus den aktiven Wasserbaendern abgeleitet: ein Knoten
+  mit mindestens zwei bandfaehigen Zu-/Ablaessen (`waterBandHalfFor(width) > 0`)
+  erhaelt einen lokalen Zusammenfluss-Pool.
+- Pool-Radius: `2.5 x` groesste lokale Bandbreite, begrenzt auf `2.5..10 m`.
+  Damit liegt der Nahbereich im geforderten Fenster von `2-3 x` Wasserbreite.
+- Im Pool wird die Coverage als Union aus bestehendem Band und einem radialen
+  Pool-Stempel (`AA 1 px`, Schwelle `0.5`) gesetzt. Das Band bleibt ausserhalb
+  normal breit, wird nur am Knoten kurzzeitig breiter und laeuft danach wieder
+  normal aus.
+- Die Sohle im Pool wird auf die lokale Wasseroberflaeche gesetzt. Dazu werden
+  die lokalen Wasserhoehen der anliegenden Baender invers-quadratisch nach
+  Abstand gewichtet. Am Knoten sind alle Zufluesse exakt gleich hoch; zum
+  Poolrand folgt die Sohle dem jeweiligen Flussprofil, sodass keine Stufe
+  entsteht. Die Aenderung greift nur im `riverProfileCarve`-Pfad.
+- Legacy-/Nicht-Profil-Pfade bleiben unveraendert: keine Pool-Carve, keine
+  zusaetzliche Coverage. Terrain und Klima werden nicht angefasst.
+
+### Parameter
+
+- `CONFLUENCE_POOL_RADIUS_WIDTHS = 2.5`
+- `CONFLUENCE_POOL_RADIUS_MIN_M = 2.5`
+- `CONFLUENCE_POOL_RADIUS_MAX_M = 10`
+- `CONFLUENCE_POOL_AA_PX = 1`
+- Coverage-Schwelle unveraendert `RIVER_WATER_COVERAGE_THRESHOLD = 0.5`.
+
+### Metriken und Datasets
+
+Neue AOI-/Chunk-Metriken: `confluenceZones`, `confluenceMergedCells`,
+`confluenceAddedCells`, `confluencePoolCells`, `confluenceGapMaxPx`,
+`confluenceMergedShare`, `confluenceWaterLevelDiffM`.
+
+Neue Body-Datasets:
+
+- AOI: `data-aoi-confluence-merge-zones`, `-merged-cells`, `-added-cells`,
+  `-pool-cells`, `-gap`, `-merged-share`, `-water-level-diff`.
+- Chunk: `data-chunk-confluence-merge-zones`, `-merged-cells`, `-added-cells`,
+  `-pool-cells`, `-gap`, `-merged-share`, `-water-level-diff`.
+
+`confluenceGapMaxPx` misst nach der Verschmelzung den groessten verbleibenden
+Paarabstand zwischen zwei Bandmittellinien im Poolfenster; `confluenceMergedShare`
+ist der Anteil der Mittelpunktstichproben, die im Wasserband liegen.
+`confluenceWaterLevelDiffM` ist die maximale Wasserhoehen-Differenz der
+anliegenden Kanten am Knoten.
+
+### Tests
+
+- `node poc/world/verify_aoi.js` -> `AOI_OK`, inklusive:
+  - `saoi11b konfluenz verschmolzen`: 6 Zonen, 668 Pool-Zellen, 611
+    verschmolzene Zellen, `gap 0.00 px`, `share 1.0000`.
+  - `saoi11b konfluenz wasserhoehe am knoten`: `0.00e+0 m`.
+  - `saoi11b konfluenz determinismus`: Band/Coverage identisch.
+  - `saoi11b chunk konfluenz verschmolzen`: 1 Zone, 203 Pool-Zellen, 175
+    verschmolzene Zellen, `gap 0.00 px`, `share 1.0000`.
+  - `saoi11b chunk konfluenz wasserhoehe am knoten`: `0.00e+0 m`.
+- `verify_step1.js`, `verify_step2.js`, `verify_step3.js`,
+  `verify_landscape.js`, `verify_climate.js` -> `STEP1_OK`, `STEP2_OK`,
+  `STEP3_OK`, `LANDSCAPE_OK`, `CLIMATE_OK`.
+- `node --check poc/world/aoi.js`, `node --check poc/world/app.js`,
+  `node --check poc/world/verify_aoi.js` ohne Fehler; UTF-8 ohne BOM.
+
+### Hashes
+
+- Unveraendert: Terrain `93d449fd` (seed 7, 1024), Klima `2949a967`,
+  Legacy-Chunk 621,47 `41652cec/ca18ed85`.
+- Neu durch die Pool-Sohle (nur Profil-Pfad):
+  - SAOI-9 AOI 512: `f4fca12e -> 7d9a1276`.
+  - SAOI-9 Chunk 504,499: `362731b4/348ccf82 -> a05b300a/c59f78d1`.
+  - Default-AOI 1024 @504,499: `36f252a7 -> 248a764c`.
+  - Default-Chunk 504,499: `610d4728/2f825c53 -> faa540d8/01e2448a`.
+- Der Default-AOI 1024 hat 6 Konfluenzzonen, 1144 Pool-Zellen und 1027
+  verschmolzene Zellen; der Default-Chunk 504,499 hat 1 Zone, 203 Pool-Zellen
+  und 175 verschmolzene Zellen.
+
+### Headless
+
+- Chunk 504,499 (SAOI-9): `data-ready="1"`, `data-chunk-hash="a05b300a"`,
+  `data-chunk-derive-hash="c59f78d1"`,
+  `data-chunk-confluence-merge-zones="1"`,
+  `data-chunk-confluence-merged-cells="175"`,
+  `data-chunk-confluence-pool-cells="203"`,
+  `data-chunk-confluence-gap="0.00"`,
+  `data-chunk-confluence-merged-share="1.0000"`,
+  `data-chunk-confluence-water-level-diff="0.000000"`,
+  `data-chunk-water-band="920"`, `data-chunk-water-min-width="3.00"`,
+  `data-chunk-water-components="1"`,
+  `data-chunk-water-largest-share="1.0000"`,
+  `data-chunk-water-coverage="850.34"`, `data-chunk-crossings="0"`.
+- AOI 256 @504,499 (SAOI-9): `data-aoi-hash="2a3945d0"`,
+  `data-aoi-confluence-merge-zones="2"`,
+  `data-aoi-confluence-merged-cells="354"`,
+  `data-aoi-confluence-pool-cells="395"`,
+  `data-aoi-confluence-gap="0.00"`,
+  `data-aoi-confluence-merged-share="1.0000"`,
+  `data-aoi-confluence-water-level-diff="0.000000"`,
+  `data-aoi-water-band="1304"`, `data-aoi-water-components="1"`.
+
+### Screenshots
+
+- `shots/world_w2_confluence_merged.png`: Chunk 504,499, Raster aus, Relief.
+  Der Knoten ist als gemeinsamer Pool verbunden; die beiden Arme laufen nicht
+  mehr als getrennte Doppellinien in den Knoten.
+- `shots/world_w2_confluence_closeup.png`: 3x-Vergroesserung des Knotens aus
+  demselben Chunk-Render. Der Pool zeigt die gemeinsame Wasserflaeche und die
+  gleich hohe Oberflaeche beider Zufluesse.
+
+### Offene Punkte
+
+- Der Pool ist ein radialer Stempel um den Knoten; bei sehr unregelmaessigen
+  Mehrfachknoten kann er als runde Aufweitung sichtbar sein. Ein spaeterer
+  Schritt koennte den Stempel als Polygon/Corridor entlang der Kanten formen.
+- Die AOI-Ansicht zeichnet weiterhin nur See-/Meerwasser, keine Flussbaender;
+  die W2-Screenshots nutzen daher den Chunk-Inspektor. Das ist eine bestehende
+  Darstellungsgrenze, keine W2-Aenderung.
+- `waterStepRaw` bleibt die Rasterdiagnose; die modellseitige Stufe bleibt
+  `0.080 m` (Default-Chunk 504,499: roh `0.338 m`).
+- W2 ist ein technischer Zwischenschritt und kein M2-/M3-Nachweis.
+
+## W1b - Wasser-AA 2 px, smoothstep, Mindestband 2 px (2026-11-28)
+
+### Ansatz und Parameter
+
+- `RIVER_WATER_AA_PX = 2` (vorher 1): die Coverage-Rampe spannt 2 px um die
+  Bandkante.
+- Smoothstep statt linear: `cov = t*t*(3-2*t)` mit
+  `t = clamp((bandHalf + 1 - d) / 2, 0, 1)`. Bei `d = bandHalf` bleibt
+  `cov = 0.5`; die binaere `waterBand`-Schwelle `>= 0.5` und damit die
+  Klassifikation ausserhalb der Mindestbreite bleiben unveraendert.
+- `RIVER_WATER_RASTER_HALF_MIN_PX = 1.0` (vorher 1.5): sichtbares Mindestband
+  2 px statt 3 px. Betroffen sind nur Fluesse mit Breite < 3 m.
+- `reach` (`bandHalf + AA_PX`) und `CONFLUENCE_POOL_AA_PX = 1` bleiben
+  unveraendert.
+
+### Metriken (nachher)
+
+- Legacy-Chunk 621,47: `waterBandCells=15604`, `waterBandMinWidthPx=19.86`,
+  `waterCoverageSum=15509.87` (vorher 15542.79), `waterCoverageMean=0.994`
+  (vorher 0.996); Hash/Ableitung `41652cec/ca18ed85` unveraendert.
+- Chunk 504,499 (SAOI-9/Ruhig): `waterBandCells=920`,
+  `waterBandMinWidthPx=3.00`, `waterCoverageSum=820.35` (vorher 850.34),
+  `waterCoverageMean=0.892` (vorher 0.924), `waterHiddenStreamCells=242`;
+  Konfluenz 1 Zone, 668 Pool-Zellen, 611 verschmolzen, `added=337`
+  (vorher 323). Ableitung `c59f78d1` unveraendert, weil die Bandbreite hier
+  gleich bleibt.
+- SAOI-9 AOI 512 @704,320: `waterBandMinWidthPx=3.00 -> 2.28`,
+  `waterBandCells=4381 -> 4218`, `waterCoverageMean=0.960 -> 0.940`,
+  Hash `7d9a1276` unveraendert.
+- Default-AOI 1024 @504,499 (SAOI-9): `waterBandCells=6664`,
+  `waterCoverageSum=6185.30`, `waterCoverageMean=0.928`.
+
+### Tests
+
+- `node poc/world/verify_aoi.js --quick` -> `QUICK_OK` in ca. 7.6 s, inklusive
+  `quick wasserband parameter` (`aaPx=2`, `rasterHalfMinPx=1`) und
+  `quick wasserband mindestbreite 2 px` (`2.28 px`).
+- `node poc/world/verify_aoi.js` -> `AOI_OK`, inklusive
+  `w1b wasserband parameter` und `w1b wasserband mindestbreite 2 px`.
+- `verify_step1/2/3`, `verify_landscape`, `verify_climate` ->
+  `STEP1_OK`, `STEP2_OK`, `STEP3_OK`, `LANDSCAPE_OK`, `CLIMATE_OK`.
+- `node --check` fuer `aoi.js`, `verify_aoi.js`, `app.js`; UTF-8 ohne BOM.
+
+### Hashes
+
+- `buildHash` bleibt unveraendert (Wasserband/Coverage sind nicht Teil des
+  Hashs): Legacy-Chunk `41652cec`, SAOI-9 AOI `7d9a1276`, Terrain/Klima
+  unveraendert.
+- `deriveHash` aendert sich nur dort, wo die 2-px-Mindestbreite das Wasserband
+  tatsaechlich verkleinert (Fluesse mit Breite < 3 m). Die gemessenen Gates
+  (`ca18ed85`, `c59f78d1`) bleiben unveraendert.
+
+### Headless
+
+- Chunk 504,499: `data-ready="1"`, `data-chunk-water-band="920"`,
+  `data-chunk-water-min-width="3.00"`, `data-chunk-water-coverage="820.35"`,
+  `data-chunk-water-coverage-mean="0.892"`, `data-chunk-water-isolated="0"`,
+  `data-chunk-water-components="1"`, `data-chunk-water-hidden="242"`.
+
+### Screenshots
+
+- `shots/world_w1b_water_band.png`: Chunk 504,499, Raster aus, Relief
+  (`?shot=1`). Die Bandkanten laufen ueber 2 px weich aus; keine
+  Saegezahnkante.
+
+### Offene Punkte
+
+- Die Mindestbreite 2 px betrifft nur Fluesse mit Breite < 3 m; die
+  bestehenden 3-px-Gates fuer 621,47 und 504,499 bleiben daher gueltig.
+- `CONFLUENCE_POOL_AA_PX` bleibt bei 1 px; Pool-Kanten sind nicht Teil von W1b.
+- W1b ist ein technischer Zwischenschritt und kein M2-/M3-Nachweis.
+
+## W3 - Performance der AOI-/Chunk-Generierung (2026-11-28)
+
+### Ursache (gemessen, nicht angenommen)
+
+Die Ausgangsannahme "zweiter voller Carve-Pass fuer `display=0`" war fuer den
+App-Default-Preset `ruhig` nicht die dominante Last. Messung mit `--cpu-prof`
+und Stufen-Timern (Default-AOI 1024² @504,499, Seed 7):
+
+- Fluss-Aufbau (`collectAoiRivers` + `buildRiverFieldsProfile`): ca. `0.26 s`.
+  Der Marker-Pass fuer nicht-wasseraktive `display=0`-Rinnen war nur ein
+  kleiner Teil davon.
+- Danach dominieren die bestehenden Struktur-Filter: Haupt-Struktur-Loop +
+  `erodeHeight` ca. `1.29 s`, `applySedimentProcesses` ca. `1.11 s`,
+  `applyCutoffSmoothing` ca. `1.06 s`, `applyCleanupSmoothing` ca. `0.34 s`,
+  Talus/Slope-Diffusion ca. `0.28 s`.
+
+W3 senkt deshalb die tatsaechlich messbaren Kosten und haelt die sichtbaren
+Ergebnisse exakt. Der Fluss-Pass wurde trotzdem wie gefordert zusammengelegt
+und allokationsarm gemacht.
+
+### Massnahmen (`aoi.js`)
+
+- **Ein Fluss-Raster-Pass**: Carve-Kanten und Marker-Kanten werden in einer
+  gemeinsamen Schleife gerastert. Die Reihenfolge bleibt exakt erhalten
+  (Carve-Kanten volumen-sortiert, danach Marker in Ursprungsreihenfolge),
+  damit `dist`-Gleichstaende und `dry`-Flags identisch bleiben.
+- **Segment-Bounding-Box + segmentweises `reach`**: Kein globaler
+  100-m-Puffer mehr in der inneren Rasterung. Jede Kante traegt ihr eigenes
+  `bboxReach`/`limitM`; Marker nutzen `max(2, 1.5 * width)`.
+- **`d2`-Vorpruefung statt `sqrt`**: Die Distanz wird nur noch berechnet,
+  wenn `d2` innerhalb des erweiterten Quadrat-Limits liegt. Die
+  Entscheidungen bleiben durch den anschliessenden `dM`-Vergleich identisch.
+- **Keine Objektallokation pro Pixel**: `segmentNearestInfo` wird im
+  heissen Rasterloop inline berechnet (kein `{d2, t}`-Objekt), `riverWaterLevelAt`
+  wird mit gehoisteten `levels`/`sectionM` inline ausgewertet.
+- **`nodeHeight` ohne `Map`**: `Float64Array` + Knotenindex (`river.a`/`river.b`).
+  Bewusst `Float64` statt `Float32`: `sampleBilinear` liefert Doubles; eine
+  Float32-Ablage wuerde Sohlen/Wasserstaende und damit Hashes veraendern.
+- **Marker-Semantik unveraendert**: Nicht-wasseraktive `display=0`-Rinnen
+  bleiben reine Drainage-/Feuchte-Markierungen ohne Bett. Wasseraktive
+  `display=0`-Fluesse werden weiter voll gecarvt, weil sie im AOI-/Chunk-Wasser
+  sichtbar sind (W2-Regel).
+- **Median exakt, aber schneller**: `medianNeighborhood` nutzt Quickselect
+  (Median-of-Three) statt Insertion-Sort. Der zurueckgegebene Wert ist exakt
+  derselbe; nur die Auswahl ist schneller.
+- **Sediment/Deposition**: vorberechnete `blocked`-/`order`-Masken,
+  Offsettabelle fuer den radialen Score-Teil, Innenbereich ohne
+  Randpruefungen, kein ungenutztes `source`-Array mehr.
+- **`erodeHeight`**: `aeff` und Hardness-Resistenz werden einmal in
+  `Float64Array` vorberechnet; `Math.pow(slope, 1)` entfaellt. Die
+  Multiplikationsreihenfolge bleibt erhalten.
+
+### Zeiten vorher/nachher (Node, gleiche Last, Seed 7)
+
+- App-Default-Preset `ruhig`, 1024² @504,499 (Median aus Laeufen):
+  `6797 ms -> 4565 ms` (3 bzw. 5 Laeufe, Streuung durch Systemlast
+  `4.1-5.1 s`). **Das 2-s-Ziel wird fuer diesen Preset nicht erreicht**;
+  die Struktur-Filter sind der verbleibende Flaschenhals (siehe oben).
+- AOI-API-Default (`verify_aoi.js`-Basis, 1024² @512,512):
+  `2056 ms -> 1776 ms` (Median), im Verify-Lauf `1558 ms`. **< 2 s erfuellt.**
+- 1725² @512,512 (Verify-Lauf): `4099 ms -> 3914 ms`.
+- Chunk 504,499: `172-184 ms` (unveraendert, `chunk performance` gruen).
+
+### Ergebnisgleichheit
+
+- Default-AOI 1024 @504,499: Hash `248a764c` vor und nach W3; der
+  Height/Water/Slope-Digest ist ebenfalls bit-identisch.
+- Unveraendert: `e3b5b43e` (1024 @512,512), `736ff6a5`, `95207db9`,
+  `3a0a595b`, `422ceb16`, `f69da4e7`, `04ae70b6/e3c80b47`,
+  SAOI-9 `7d9a1276`, Default-Chunk `faa540d8/01e2448a`,
+  Terrain `93d449fd`, Klima `2949a967`.
+- Sichtbares Wasser/Band/Coverage/Height/Carve bleiben identisch. Die
+  `display=0`-Reduktion betrifft nur die bestehende Marker-Semantik und
+  aendert keine sichtbaren Wasserflaechen.
+
+### Tests
+
+- `node poc/world/verify_aoi.js` -> `AOI_OK`; alle Wasser-, Konnektivitaets-,
+  Konfluenz-, Crossing- und Determinismus-Checks gruen.
+- `verify_step1/2/3`, `verify_landscape`, `verify_climate` ->
+  `STEP1_OK`, `STEP2_OK`, `STEP3_OK`, `LANDSCAPE_OK`, `CLIMATE_OK`.
+- `node --check poc/world/aoi.js`, `poc/world/app.js`,
+  `poc/world/verify_aoi.js` ohne Fehler; UTF-8 ohne BOM.
+
+### Headless
+
+- Default-AOI 1024 @504,499: `data-ready="1"`, `data-aoi-hash="248a764c"`,
+  `data-aoi-river-water-sections="5861"`,
+  `data-aoi-river-water-variance="0.0000"`,
+  `data-aoi-river-water-step="0.0800"`,
+  `data-aoi-river-water-depth-mean="0.620"`,
+  `data-aoi-river-water-depth-max="1.787"`,
+  `data-aoi-water-band="6664"`, `data-aoi-confluence-merge-zones="6"`.
+- Chunk 504,499 (Default): `data-ready="1"`,
+  `data-chunk-hash="faa540d8"`, `data-chunk-derive-hash="01e2448a"`,
+  `data-chunk-water-depth="0.817"`, `data-chunk-water-step="0.0797"`,
+  `data-chunk-water-flat="0.204"`, `data-chunk-crossings="0"`,
+  `data-chunk-water-band="920"`.
+- `data-aoi-build-ms`/`data-chunk-build-ms` sind im Virtual-Time-Modus `0`;
+  die Zeiten oben stammen aus Node-Laeufen mit identischer Last.
+
+### Screenshot
+
+- `shots/world_w3_perf.png`: Default-AOI 1024 @504,499, `view=aoi`,
+  `shot=1` (Seed 7, `preset=realistisch`).
+
+### Offene Punkte
+
+- Das 2-s-Ziel fuer den App-Preset `ruhig` ist ohne Semantikaenderung nicht
+  erreicht: Sediment, Cutoff und Erosion kosten zusammen ca. `3.4 s`.
+  Naechste optionale Schritte (mit Nutzerentscheidung):
+  1. Struktur-Filter auf einem Prozess-Halo (z. B. 32 px statt 106 px)
+     rechnen und nur die Fluss-/Basisdaten im grossen Halo halten
+     (Schaetzung `-0.6 s`, exakte Kernwerte erwartet).
+  2. Preset-Parameter (`cutoff`, `sediment`, `talus`, `smooth`) senken
+     (sichtbare Aenderung, nicht W3-konform).
+  3. 2-s-Ziel nur fuer den AOI-API-Default akzeptieren (dort erfuellt).
+- W3 ist ein Performance-Schritt und kein M2-/M3-Nachweis.
+
+## W6 - Ruhiger Hillshade und geglaettete Konturen (2026-11-28)
+
+### Umfang
+
+- `buildShadeFields` filtert das Hoehenfeld staerker: `shadeHeight` mit
+  Gauss-Radius 2, `shadeBase` mit Radius 6 (jeweils separabel X/Y). Normalen
+  und Hillshade nutzen nur diese Felder, nicht das Rohfeld.
+- `buildContours` glaettet vor dem Marching mit `blurField(height, size, 2)`;
+  Level-Range und Zellwerte stammen aus dem gefilterten Feld.
+- `DEFAULTS.contourInterval` steigt von 5 auf 10 m. UI/Query-Overrides
+  (`contourInterval`) bleiben unveraendert.
+- `deriveChunkAOI` kopiert `source.shadeHeight`/`source.shadeBase` 1:1 ins
+  Chunk-Fenster. `buildShadeFields` laeuft im Chunk nur noch als Fallback,
+  wenn die Quelle keine Shadefelder liefert.
+
+### Verifikation
+
+- Neuer Quick-Check: `node poc/world/verify_aoi.js --quick=shade`
+  (512², keine Screenshots). Ergebnis: `QUICK_OK`, ca. 7.5 s.
+- Kontur-Turn (512², SAOI-9, Intervall 10 m): `419.0 -> 115.2` Grad/50 m;
+  Reversals `2.18 -> 0.69` pro 100 m (Rohfeld vs. Radius-2-Feld).
+- Klippenanteil `0.74 %` (neutral `0.74 %`, >= 95 %); Wasser- und
+  Hoehenfelder bleiben bit-identisch.
+- Kontursegmente: `3156` (deterministisch aus dem AOI-Pfad).
+- Hashes (Quick-Check): Neutral `7d9a1276`, AOI `7d9a1276`,
+  Chunk `4a021e9b`. Shade-/Konturfelder sind nicht Teil des Hashes.
+- Volle Suite: `node poc/world/verify_aoi.js` -> `AOI_OK`; Wasser-,
+  Konfluenz-, Crossing- und Determinismus-Checks bleiben gruen.
+
+### Offene Punkte
+
+- W6 ist ein Darstellungs-/Konturschritt und kein M2-/M3-Nachweis.
+- Screenshots wurden bewusst nicht erzeugt.
+
+## W4 - Struktur-Frequenzbaender weit trennen (2026-11-28)
+
+### Umfang
+
+- `DEFAULTS` in `aoi.js`: `structureRidgeWavelengthM` 150 -> 380,
+  `structureValleyWavelengthM` 190 -> 460, `structureWarpWavelengthM`
+  320 -> 700, `structureLacunarity` 2 -> 1.7. Makro-fBm bleibt
+  `structureWavelengthM` 720.
+- Neue entkoppelte Warp-Amplitude `structureWarpAmplitudeM` (Default 15 m).
+  `structureAt` nutzt `structureWarpStrength * structureWarpAmplitudeM`
+  statt der an die Ridge-Wellenlaenge gekoppelten Formel
+  (`ridge * 0.35`). Der Parameter ist in State, Params, Save-/Reload-Liste
+  und Hash aufgenommen.
+- `wavelengthOr`-Clamps fuer Ridge/Valley von 60..200 auf 60..600 erweitert,
+  damit 380 m/460 m nicht abgeschnitten werden. `BIOME_STRUCTURE` bleibt
+  unveraendert (Gain-Tabelle, nicht wellenlaengenabhaengig).
+- Keine Wasser-, Fluss-, Carve-, Erosions- oder Preset-Parameter geaendert.
+
+### Verifikation
+
+- Neuer Quick-Check: `node poc/world/verify_aoi.js --quick=structure`
+  (512², keine Screenshots). Ergebnis: `QUICK_OK`, ca. 7.5 s.
+- Baender: Ridge 380 < Valley 460 < Warp 700 < fBm 720, Lacunarity 1.7,
+  Warp-Amplitude 15 m (entkoppelt, Ridge 380 m).
+- Richtungsvielfalt: Entropie 2.23, Peak-Share 0.241; keine dominante
+  Zeilenachse. Ridge/Valley messbar: 17.0 % / 21.3 %, Ratio 0.80.
+- Kontur ruhiger gegenueber alten Baendern (Ridge 150/Valley 190/Warp 320,
+  Lacunarity 2): Turn 419.0 -> 356.1 Grad/50 m, Reversals 2.18 -> 1.91
+  pro 100 m. Klippen 0.75 % >= 0.74 % x 0.95.
+- Hashes (Quick-Check): neue Baender `ad9937d1`, alte Baender `7d9a1276`;
+  zweiter identischer Build deterministisch `ad9937d1`.
+- Wasser bleibt aus der Struktur-Pipeline unberuehrt; nur die
+  Struktur-Detailhoehe und damit der Hash aendern sich.
+
+### Offene Punkte
+
+- W4 ist ein Struktur-/Frequenzschritt, kein M2-/M3-Nachweis.
+- Volle Suite und Screenshots wurden bewusst nicht ausgefuehrt.
+
+## W5 - Sichtbare Flussdichte senken, trockene Rinnen flach halten (2026-11-28)
+
+### Umfang
+
+- `DEFAULTS.riverDensityScoreMin` in `aoi.js` steigt von 2,0 auf 2,4;
+  `riverDensityMinOrder` bleibt 2. Ordnung >= 3 bleibt wie bisher immer
+  sichtbar, die Feuchte-Schwelle filtert nur Ordnung 2. Der Default-Hash
+  behandelt 2,4 als neuen neutralen Wert.
+- `RIVER_DEPTH_DRY_MAX_M` sinkt von 0,5 auf 0,3 m. Trockene
+  `display=0`/Ordnung-1-Rinnen bleiben schmal (Band 1 m) und werden ohne
+  tiefe Kerbe auf hoechstens 0,3 m unter dem Basisrelief geklemmt.
+- Das Profil-Carve-Gate (`resolveAoiRiversLiangBarsky`, Early- und
+  Final-Lauf) prueft nur noch wasseraktive Kanten
+  (`riverWaterActive = perennial || order >= 2`). Unsichtbare Rinnen sind
+  weder Offender noch Paar und loesen keine Meander-Amplitudendaempfung aus.
+  Die Legacy- und Chunk-Gates prueften bereits `visibleOnly: true`.
+- Keine Aenderung an Rendering, Material-IDs, Struktur-/Erosionsparametern,
+  Terrain-/Klima-Generatoren oder der RNG-Nutzung.
+
+### Verifikation
+
+`node poc/world/verify_aoi.js --quick=water` (512², kein Screenshot):
+`QUICK_OK`, 9,1 s. Neue Checks:
+
+- `w5 sichtbare dichte gedrosselt`: Anzeige-Dichte 117,1 px/1000 px²
+  (20,47 %) gegen 208,6 px/1000 px² (37,23 %) bei Score 2,0,
+  also < 75 % und > 0.
+- `w5 trockene rinnen flach`: max. lokale Senke 0,055 m < 0,30 m,
+  keine breiten Mulden.
+- `w5 sichtbare rinnen 1-2 tiles`: Wasserband-Mindestbreite 2,28 px
+  (gerundet 2 Kacheln), 4.218 Bandzellen.
+- `w5 gerade strecken anteil sinkt`: Anteil gerader sichtbarer
+  Polyline-Segmente (< 15° Knick) 66,7 % gegen 69,3 % bei der alten
+  Schwelle 3/3.2 (512 @704,320).
+- `w5 kreuzungen 0`: `aoiRiverCrossings` / `aoiRiverFinalCrossings` /
+  `aoiRiverFinalCorridorConflicts` = 0/0/0, `unresolved = 0`.
+
+Zusaetzlich bleibt `saoi7` (Ruhig-Preset) mit 2/2,4 gruen: globale
+Anzeige-Dichte < 30 %, AOI-`visibleRiverShare` < 37 %, trockene Rinnen
+flach, aktive Gerinne 1-3 m, Kreuzungen 0.
+
+### Metriken (Seed 7)
+
+| Groesse | vorher (2,0) | nachher (2,4) |
+|---|---:|---:|
+| Anzeige-Share | 37,23 % | 20,47 % |
+| Anzeige-Dichte | 208,6 px/1000 px² | 117,1 px/1000 px² |
+| sichtbare Kanten 512 (SAOI-9 3/3.2 -> 2/2,4) | 10/19 | 11/19 |
+| sichtbare Polyline gerade | 69,3 % | 66,7 % |
+| trockene Rinnen max. Senke | 0,055 m | 0,055 m |
+
+Die Geometrie aktiver Gerinne (Sinuositaet, Breite, Tiefe) bleibt
+unveraendert; nur die Anzeige-Schwelle und die Gate-Teilnahme trockener
+Rinnen aendern sich.
+
+### Hashes
+
+- W5-AOI 512 @704,320 (Preset SAOI-9, Dichte 2/2,4): `a76aa90b`
+- Quick-Chunk Legacy 621,47: `88985548`
+- Quick-Chunk Preset 504,499: `0547d1f0`
+- Terrain/Klima bleiben `93d449fd` / `2949a967` (unveraendert).
+
+### Offene Punkte
+
+- Das UI-Preset `ruhig` in `app.js` bleibt bei 3/3.2, weil W5 nur
+  `aoi.js`, `verify_aoi.js` und diese README aendert. Die AOI-Defaults und
+  der Verifier-Preset `saoi7` tragen 2/2,4.
+- `terrain.js` behaelt `RIVER_DENSITY_SCORE_MIN = 2.0` als eigenen
+  Fallback; `buildAOI` uebergibt die AOI-Schwelle explizit.
+- W5 ist ein Dichte-/Semantikschritt und kein M2-/M3-Nachweis.
+- Volle Suite und Screenshots wurden bewusst nicht ausgefuehrt.
+
 
 

@@ -55,6 +55,45 @@
 - Der Hauptagent bleibt fuer die abschliessende Aussage zu Erfolg, Tests,
   Messungen, Risiken und offenen Entscheidungen verantwortlich.
 
+# Subagenten: Surgical Brief
+
+- Jeder Implementierungsauftrag ist ein **Surgical Brief** mit: Ziel in einem
+  Satz, exakt erlaubte Dateien/Funktionen/Zeilen, exakte Aenderung, **Non-Goals**
+  (was nicht angefasst werden darf), Definition of Done, Quick-Check, Budget
+  und Berichtsformat.
+- Subagenten treffen **keine Design-/Semantikentscheidungen**. Bei Unklarheit
+  oder fehlendem Kontext wird der Auftrag **blockiert** zurueckgegeben
+  (konkrete Frage + Ist-Stand), nicht selbst entschieden.
+- **Hartes Budget:** max. 15-20 Tool-Calls pro Auftrag, genau ein Change pro
+  Task. Danach stoppen und Ist-Stand melden, auch wenn unfertig.
+- **Subagent-Test:** genau **ein** gezielter Quick-Check auf den betroffenen
+  Pfad (`node poc/world/verify_aoi.js --quick[=<gruppe>]`): nur betroffene
+  Checks, 512²/Chunk, keine Screenshots, keine Hash-Varianten, keine
+  Vollsuite. `--quick` ist kein Abnahme-Ersatz.
+- **Hauptagent-Abnahme:** Vollsuite (`verify_aoi`, `verify_step1/2/3`,
+  `verify_landscape`, `verify_climate`), Headless/Screenshots,
+  `git diff --stat`, `node --check` und BOM-Pruefung. Behauptungen des
+  Berichts werden gegen den tatsaechlichen Diff geprueft.
+- **Ziele numerisch:** konkrete Parameter, erwartete Metriken und ggf.
+  Screenshot-Name; keine vagen Adjektive.
+- **Bericht:** geaenderte Dateien, tatsaechliche Aenderungen, durchgefuehrte
+  Checks mit Ergebnis, Hashes, offene Punkte. Nichts berichten, was nicht im
+  Diff steht.
+
+## Brief-Template (Kurzform)
+
+```
+Ziel: <ein Satz, exakt>
+Nur aendern: <Datei + Funktion/Zeilen>
+Exakte Aenderung: <was genau, wie>
+Non-Goals: <was NICHT geaendert werden darf>
+Definition of Done: <erwartetes Verhalten/Ergebnis>
+Quick-Check: node poc/world/verify_aoi.js --quick[=<gruppe>], <erwartete Ausgabe>
+Budget: max. 15-20 Tool-Calls; danach Stop + Ist-Stand melden.
+Bei Unklarheit: blockiert melden, keine Designentscheidung.
+Bericht: Dateien, Aenderungen, Quick-Check-Ergebnis, offene Punkte.
+```
+
 # Fehlerkultur: keine Wiederholungsschleifen
 
 - Wenn ein Fehler zum **zweiten Mal** auftritt oder eine neue Implementierung
