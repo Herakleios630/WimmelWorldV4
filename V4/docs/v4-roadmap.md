@@ -162,3 +162,9 @@ Neue Planung, dokumentiert in `v4-settlements-growth.md` und
 - **Höhen in der Stadt:** Nach D1–D3 bekommen Städte echte Höhenstufen
   (Straßenprofil, Gebäude-Ebnung, gestaffelte Mauern, Terrain-/Mesh-Shader-
   Umbau); Details in `v4-city-heights.md`. Erst danach Siedlungswachstum.
+- **Nachtrag 2026-11-28 — Hydrologie-Neubau:** W1b/W2/W3/W4/W5/W6 sind
+  abgenommen; die externen Reviews (DeepSeek/Grok) empfehlen einen gezielten
+  Neubau nur des Fluss-/Wasser-Subsystems (Graph → konfliktfreie Topologie →
+  Mäander XY → monotones Profil → Carve → Water → Presentation), mit Flag
+  `riverPipeline: legacy|v2` und A/B-Hash-Gate. Details/Fahrplan:
+  `v4-terrain-status.md`.

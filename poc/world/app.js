@@ -156,8 +156,8 @@ const aoiPreset6El = $('aoipreset6');
     ruhig: {
       microrelief: 0.45, structure: 0.15, erosion: 0.15, iters: 10, riverDepth: 0.15,
       riverDepthMax: 20, hardness: 0, sediment: 2.5, talus: 0.45, deposition: 0.05,
-      smooth: 0.55, smoothRadius: 3, valley: 0.55, densityMinOrder: 3,
-      densityScoreMin: 3.2, cutoff: 12, riverWidth: 1,
+      smooth: 0.55, smoothRadius: 3, valley: 0.55, densityMinOrder: 2,
+      densityScoreMin: 2.4, cutoff: 12, riverWidth: 1,
       fbm: 0.38, ridge: 1.0, valleyStrength: 0.34, billow: 0, warp: 0.18,
       riverProfile: true, riverZone: 8, riverCoreMin: 1, riverCoreMax: 3,
       riverGate: 'liang-barsky', riverNodeExclusion: 6, riverProfileDrop: 0.05,

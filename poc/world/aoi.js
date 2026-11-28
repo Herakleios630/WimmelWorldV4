@@ -44,9 +44,10 @@
     structureStrength: 1,
     structureAmplitudeM: 24,
     structureWavelengthM: 720,
-    structureRidgeWavelengthM: 150,
-    structureValleyWavelengthM: 190,
-    structureWarpWavelengthM: 320,
+    structureRidgeWavelengthM: 380,
+    structureValleyWavelengthM: 460,
+    structureWarpWavelengthM: 700,
+    structureWarpAmplitudeM: 15,
     structureWarpStrength: 0.18,
     structureFbmStrength: 0.38,
     structureRidgeStrength: 1.00,
@@ -55,7 +56,7 @@
     structureRidgeSlopeLow: 0.15,
     structureRidgeSlopeSpan: 0.55,
     structureOctaves: 2,
-    structureLacunarity: 2,
+    structureLacunarity: 1.7,
     structurePersistence: 0.5,
     structureHeightLow: 0.30,
     structureHeightSpan: 0.70,
@@ -92,7 +93,7 @@
     riverCarveCoreMinM: 1,
     riverCarveCoreMaxM: 3,
     riverProfileMinDropM: 0.05,
-    contourInterval: 5,
+    contourInterval: 10,
     contourMaxLevels: 512,
   };
   const SIZE_OPTIONS = [256, 512, 1024, 1725];
@@ -121,10 +122,10 @@
   ];
   const BIOME_NAMES = [
     'Wasser',
-    'KÃƒÆ’Ã‚Â¼ste',
+    'Küste',
     'Tundra',
     'Taiga/Nadelwald',
-    'GemÃƒÆ’Ã‚Â¤ÃƒÆ’Ã…Â¸igter Misch-/Laubwald',
+    'Gemäßigter Misch-/Laubwald',
     'Grasland/Steppe',
     'Feuchtgebiet/Sumpf',
     'Gebirge/Fels',
@@ -195,7 +196,7 @@
   const RIVER_WIDTH_DRY_VOLUME = 0.05;
   const RIVER_DEPTH_PHYSICAL_MIN_RATIO = 0.35;
   const RIVER_DEPTH_DRY_SCALE = 0.15;
-  const RIVER_DEPTH_DRY_MAX_M = 0.5;
+  const RIVER_DEPTH_DRY_MAX_M = 0.3;
   const RIVER_PROFILE_TOLERANCE_M = 0.001;
   const RIVER_CARVE_MAX_INFLUENCE_M = 100;
   const RIVER_WATER_DEPTH_K = 0.4;
@@ -208,8 +209,8 @@
   const RIVER_WATER_SECTION_DROP_M = 0.08;
   const RIVER_WATER_SECTION_MAX = 1024;
   const RIVER_WATER_MIN_BACH_M = 2;
-  const RIVER_WATER_RASTER_HALF_MIN_PX = 1.5;
-  const RIVER_WATER_AA_PX = 1;
+  const RIVER_WATER_RASTER_HALF_MIN_PX = 1;
+  const RIVER_WATER_AA_PX = 2;
   const RIVER_WATER_COVERAGE_THRESHOLD = 0.5;
   const CONFLUENCE_POOL_RADIUS_WIDTHS = 2.5;
   const CONFLUENCE_POOL_RADIUS_MIN_M = 2.5;
@@ -430,11 +431,13 @@
     const structureWavelengthM = wavelengthOr(opts.structureWavelengthM,
       DEFAULTS.structureWavelengthM, 200, 1000);
     const structureRidgeWavelengthM = wavelengthOr(opts.structureRidgeWavelengthM,
-      DEFAULTS.structureRidgeWavelengthM, 60, 200);
+      DEFAULTS.structureRidgeWavelengthM, 60, 600);
     const structureValleyWavelengthM = wavelengthOr(opts.structureValleyWavelengthM,
-      DEFAULTS.structureValleyWavelengthM, 60, 200);
+      DEFAULTS.structureValleyWavelengthM, 60, 600);
     const structureWarpWavelengthM = wavelengthOr(opts.structureWarpWavelengthM,
       DEFAULTS.structureWarpWavelengthM, 120, 1000);
+    const structureWarpAmplitudeM = clamp(finiteOr(opts.structureWarpAmplitudeM,
+      DEFAULTS.structureWarpAmplitudeM), 0, 60);
     const structureBandOctaves = Math.min(structureOctaves, 2);
     const noiseOctavesEff = octavesForCutoff(noiseBaseWavelengthM, octaves,
       terrainCutoffM, noiseLacunarity);
@@ -470,6 +473,7 @@
       structureRidgeWavelengthM: structureRidgeWavelengthM,
       structureValleyWavelengthM: structureValleyWavelengthM,
       structureWarpWavelengthM: structureWarpWavelengthM,
+      structureWarpAmplitudeM: structureWarpAmplitudeM,
       structureWarpStrength: clamp(finiteOr(opts.structureWarpStrength,
         DEFAULTS.structureWarpStrength), 0, 1.5),
       structureFbmStrength: structureFbmStrength,
@@ -785,7 +789,7 @@
     const warpW = state.structureWarpWavelengthM;
     const warpX = Math.round(worldX / warpW / qn) * qn;
     const warpY = Math.round(worldY / warpW / qn) * qn;
-    const warpAmp = state.structureWarpStrength * state.structureRidgeWavelengthM * 0.35;
+    const warpAmp = state.structureWarpStrength * state.structureWarpAmplitudeM;
     const dx = fbm(warpX, warpY, (state.seed ^ WARP_SEED_SALT) >>> 0, 2,
       state.structureLacunarity, state.structurePersistence) * warpAmp;
     const dy = fbm(warpX + 17.13, warpY - 9.71, (state.seed ^ (WARP_SEED_SALT + 1)) >>> 0,
@@ -2029,14 +2033,13 @@
       reach: Math.ceil(RIVER_CARVE_MAX_INFLUENCE_M / spacing + 6),
     };
     if (!rivers || rivers.length === 0 || !baseAll) return result;
-    const nodeHeight = new Map();
+    const nodeCount = state.nodes ? state.nodes.length : 0;
+    const nodeHeight = new Float64Array(nodeCount);
+    nodeHeight.fill(NaN);
     const edges = [];
-    function nodeKey(river, start) {
-      if (start && river.a !== undefined) return 'n' + river.a;
-      if (!start && river.b !== undefined) return 'n' + river.b;
-      const x = start ? river.ax : river.bx;
-      const y = start ? river.ay : river.by;
-      return 'p' + Math.round(x * 100) + ',' + Math.round(y * 100);
+    function nodeId(river, start) {
+      const id = start ? river.a : river.b;
+      return id !== undefined && id >= 0 && id < nodeCount ? id : -1;
     }
     function sampleNodeHeight(x, y) {
       return sampleBilinear(baseAll, halo, x + pad, y + pad);
@@ -2044,10 +2047,14 @@
     for (let i = 0; i < rivers.length; i++) {
       const river = rivers[i];
       if (!((river.width || 0) > 0) || !riverWaterActive(river)) continue;
-      const keyA = nodeKey(river, true);
-      const keyB = nodeKey(river, false);
-      if (!nodeHeight.has(keyA)) nodeHeight.set(keyA, sampleNodeHeight(river.ax, river.ay));
-      if (!nodeHeight.has(keyB)) nodeHeight.set(keyB, sampleNodeHeight(river.bx, river.by));
+      const keyA = nodeId(river, true);
+      const keyB = nodeId(river, false);
+      if (keyA >= 0 && !isFinite(nodeHeight[keyA])) {
+        nodeHeight[keyA] = sampleNodeHeight(river.ax, river.ay);
+      }
+      if (keyB >= 0 && !isFinite(nodeHeight[keyB])) {
+        nodeHeight[keyB] = sampleNodeHeight(river.bx, river.by);
+      }
       const points = river.points && river.points.length >= 4 ? river.points : null;
       const n = points ? points.length / 2 : 2;
       const vx = new Float64Array(n);
@@ -2089,21 +2096,24 @@
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < edges.length; i++) {
         const edge = edges[i];
-        let hA = nodeHeight.get(edge.keyA);
-        let hB = nodeHeight.get(edge.keyB);
+        if (edge.keyA < 0 || edge.keyB < 0) continue;
+        let hA = nodeHeight[edge.keyA];
+        let hB = nodeHeight[edge.keyB];
         if (!isFinite(hA) || !isFinite(hB)) continue;
         const drop = Math.max(minDrop, edge.length * 0.0005);
         if (hB > hA - drop) {
           hB = hA - drop;
-          nodeHeight.set(edge.keyB, hB);
+          nodeHeight[edge.keyB] = hB;
         }
       }
     }
     for (let e = 0; e < edges.length; e++) {
       const edge = edges[e];
       const river = edge.river;
-      edge.hA = nodeHeight.get(edge.keyA);
-      edge.hB = nodeHeight.get(edge.keyB);
+      edge.hA = edge.keyA >= 0 ? nodeHeight[edge.keyA]
+        : sampleNodeHeight(river.ax, river.ay);
+      edge.hB = edge.keyB >= 0 ? nodeHeight[edge.keyB]
+        : sampleNodeHeight(river.bx, river.by);
       if (!isFinite(edge.hA) || !isFinite(edge.hB)) continue;
       const countV = edge.vx.length;
       const depthM = riverWaterDepthForWidth(river.width);
@@ -2144,24 +2154,97 @@
     }
     for (let e = 0; e < edges.length; e++) {
       const edge = edges[e];
-      if (!isFinite(edge.hA) || !isFinite(edge.hB)) continue;
+      edge.markOnly = false;
       const river = edge.river;
-      const countV = edge.vx.length;
       const widthM = river.width;
       const coreM = riverWaterCoreRadiusForWidth(widthM);
       const shoreM = riverWaterShoreForWidth(widthM);
       let influenceM = coreM + shoreM;
       if (influenceM > RIVER_CARVE_MAX_INFLUENCE_M) influenceM = RIVER_CARVE_MAX_INFLUENCE_M;
-      const reach = Math.ceil(influenceM / spacing);
       const valleyReach = Math.max(influenceM, RIVER_VALLEY_REACH_M);
-      const invValley2 = 1 / (valleyReach * valleyReach);
+      edge.widthM = widthM;
+      edge.coreM = coreM;
+      edge.influenceM = influenceM;
+      edge.invValley2 = 1 / (valleyReach * valleyReach);
+      edge.volume = river.volume || 0;
+      edge.order = river.order || 1;
+      edge.visible = river.display !== 0 ? 1 : 0;
+      edge.bboxReach = Math.ceil(influenceM / spacing);
+      edge.limitM = influenceM;
+      const limitPx = influenceM / spacing;
+      edge.limit2 = limitPx * limitPx * 1.000000000001;
+      edge.levels = river.waterLevels;
+      edge.levelCount = river.waterLevels ? river.waterLevels.length : 0;
+      edge.waterSectionM = river.waterSectionM;
+    }
+    const markers = [];
+    for (let i = 0; i < rivers.length; i++) {
+      const river = rivers[i];
+      if ((river.width || 0) > 0
+        && (river.display !== 0 || riverWaterActive(river))) continue;
+      const widthM = river.width || 0;
+      const reach = Math.ceil(Math.max(2, widthM * 1.5) / spacing + 2);
+      const points = river.points && river.points.length >= 4 ? river.points : null;
+      const n = points ? points.length / 2 : 2;
+      const vx = new Float64Array(n);
+      const vy = new Float64Array(n);
+      if (points) {
+        for (let k = 0; k < n; k++) {
+          vx[k] = points[k * 2];
+          vy[k] = points[k * 2 + 1];
+        }
+      } else {
+        vx[0] = river.ax;
+        vy[0] = river.ay;
+        vx[1] = river.bx;
+        vy[1] = river.by;
+      }
+      markers.push({
+        index: i,
+        river: river,
+        vx: vx,
+        vy: vy,
+        cum: null,
+        markOnly: true,
+        widthM: widthM,
+        volume: river.volume || 0,
+        order: river.order || 1,
+        visible: 0,
+        bboxReach: reach,
+        limitM: reach * spacing,
+        limit2: reach * reach * 1.000000000001,
+      });
+    }
+    for (let i = 0; i < markers.length; i++) edges.push(markers[i]);
+    for (let e = 0; e < edges.length; e++) {
+      const edge = edges[e];
+      const markOnly = edge.markOnly;
+      if (!markOnly && (!isFinite(edge.hA) || !isFinite(edge.hB))) continue;
+      const vx = edge.vx;
+      const vy = edge.vy;
+      const cum = edge.cum;
+      const countV = vx.length;
+      const widthM = edge.widthM;
+      const volume = edge.volume;
+      const order = edge.order;
+      const visible = edge.visible;
+      const reach = edge.bboxReach;
+      const limitM = edge.limitM;
+      const limit2 = edge.limit2;
+      const coreM = edge.coreM;
+      const influenceM = edge.influenceM;
+      const invValley2 = edge.invValley2;
+      const levels = edge.levels;
+      const levelCount = edge.levelCount;
+      const waterSectionM = edge.waterSectionM;
       for (let s = 0; s < countV - 1; s++) {
-        const sax = edge.vx[s] + pad;
-        const say = edge.vy[s] + pad;
-        const sbx = edge.vx[s + 1] + pad;
-        const sby = edge.vy[s + 1] + pad;
-        const s0M = edge.cum[s] * spacing;
-        const segM = Math.max(0, (edge.cum[s + 1] - edge.cum[s]) * spacing);
+        const sax = vx[s] + pad;
+        const say = vy[s] + pad;
+        const sbx = vx[s + 1] + pad;
+        const sby = vy[s + 1] + pad;
+        const s0M = markOnly ? 0 : cum[s] * spacing;
+        const segM = markOnly ? 0
+          : Math.max(0, (cum[s + 1] - cum[s]) * spacing);
         let x0 = Math.floor(Math.min(sax, sbx) - reach);
         let y0 = Math.floor(Math.min(say, sby) - reach);
         let x1 = Math.ceil(Math.max(sax, sbx) + reach);
@@ -2171,29 +2254,70 @@
         if (x1 >= halo) x1 = halo - 1;
         if (y1 >= halo) y1 = halo - 1;
         if (x1 < x0 || y1 < y0) continue;
+        const sdx = sbx - sax;
+        const sdy = sby - say;
+        const slen2 = sdx * sdx + sdy * sdy;
         for (let hy = y0; hy <= y1; hy++) {
           const row = hy * halo;
           for (let hx = x0; hx <= x1; hx++) {
-            const info = segmentNearestInfo(hx, hy, sax, say, sbx, sby);
-            const dM = Math.sqrt(info.d2) * spacing;
-            if (dM > influenceM) continue;
+            let segT = slen2 > 0 ? ((hx - sax) * sdx + (hy - say) * sdy) / slen2 : 0;
+            if (segT < 0) segT = 0;
+            else if (segT > 1) segT = 1;
+            const qx = sax + sdx * segT - hx;
+            const qy = say + sdy * segT - hy;
+            const d2 = qx * qx + qy * qy;
+            if (d2 > limit2) continue;
+            const dM = Math.sqrt(d2) * spacing;
+            if (dM > limitM) continue;
             const idx = row + hx;
             if (dM < dist[idx]) {
               dist[idx] = dM;
               widthGrid[idx] = widthM;
-              volumeGrid[idx] = river.volume || 0;
-              orderGrid[idx] = river.order || 1;
-              visibleGrid[idx] = river.display !== 0 ? 1 : 0;
-              if (dryGrid) dryGrid[idx] = 0;
+              volumeGrid[idx] = volume;
+              orderGrid[idx] = order;
+              visibleGrid[idx] = visible;
+              if (dryGrid) dryGrid[idx] = markOnly ? 1 : 0;
             }
+            if (markOnly) continue;
             let w = 0;
             if (dM <= coreM) w = 1;
             else {
-              const t = (dM - coreM) / (influenceM - coreM);
-              w = 1 - smoothstep01(t);
+              const wt = (dM - coreM) / (influenceM - coreM);
+              w = 1 - smoothstep01(wt);
             }
             if (!(w > 0)) continue;
-            const level = riverWaterLevelAt(river, s0M + info.t * segM);
+            const levelS = s0M + segT * segM;
+            let level;
+            if (levelCount === 1) level = levels[0];
+            else if (levelCount > 1) {
+              const sectionM = waterSectionM > 0 ? waterSectionM : 1;
+              let li = Math.floor(levelS / sectionM);
+              if (li < 0) li = 0;
+              else if (li > levelCount - 1) li = levelCount - 1;
+              if (sectionM <= RIVER_WATER_BLEND_M) {
+                if (li >= levelCount - 1) level = levels[levelCount - 1];
+                else {
+                  const f = clamp(levelS / sectionM - li, 0, 1);
+                  level = levels[li] + (levels[li + 1] - levels[li]) * f;
+                }
+              } else {
+                const start = li * sectionM;
+                const end = start + sectionM;
+                const dStart = levelS - start;
+                const dEnd = end - levelS;
+                let lv = levels[li];
+                if (li > 0 && dStart < RIVER_WATER_BLEND_M * 0.5) {
+                  const f = 0.5 + dStart / RIVER_WATER_BLEND_M;
+                  lv = levels[li - 1] + (levels[li] - levels[li - 1]) * f;
+                } else if (li < levelCount - 1 && dEnd < RIVER_WATER_BLEND_M * 0.5) {
+                  const f = 0.5 + dEnd / RIVER_WATER_BLEND_M;
+                  lv = levels[li + 1] + (levels[li] - levels[li + 1]) * f;
+                }
+                level = lv;
+              }
+            } else {
+              level = 0;
+            }
             if (dM <= coreM) {
               if (!coreMask[idx] || level < coreBed[idx]) {
                 coreBed[idx] = level;
@@ -2209,48 +2333,8 @@
               const cut = base - target;
               if (cut > incision[idx]) incision[idx] = cut;
             }
-            const drain = (river.volume || 0) * Math.exp(-(dM * dM) * invValley2);
+            const drain = volume * Math.exp(-(dM * dM) * invValley2);
             if (drainage[idx] < 1 + drain) drainage[idx] = 1 + drain;
-          }
-        }
-      }
-    }
-    for (let i = 0; i < rivers.length; i++) {
-      const river = rivers[i];
-      if ((river.width || 0) > 0
-        && (river.display !== 0 || riverWaterActive(river))) continue;
-      const widthM = river.width || 0;
-      const reach = Math.ceil(Math.max(2, widthM * 1.5) / spacing + 2);
-      const points = river.points && river.points.length >= 4 ? river.points : null;
-      const n = points ? points.length / 2 : 2;
-      for (let s = 0; s < n - 1; s++) {
-        const sax = (points ? points[s * 2] : river.ax) + pad;
-        const say = (points ? points[s * 2 + 1] : river.ay) + pad;
-        const sbx = (points ? points[(s + 1) * 2] : river.bx) + pad;
-        const sby = (points ? points[(s + 1) * 2 + 1] : river.by) + pad;
-        let x0 = Math.floor(Math.min(sax, sbx) - reach);
-        let y0 = Math.floor(Math.min(say, sby) - reach);
-        let x1 = Math.ceil(Math.max(sax, sbx) + reach);
-        let y1 = Math.ceil(Math.max(say, sby) + reach);
-        if (x0 < 0) x0 = 0;
-        if (y0 < 0) y0 = 0;
-        if (x1 >= halo) x1 = halo - 1;
-        if (y1 >= halo) y1 = halo - 1;
-        for (let hy = y0; hy <= y1; hy++) {
-          const row = hy * halo;
-          for (let hx = x0; hx <= x1; hx++) {
-            const info = segmentNearestInfo(hx, hy, sax, say, sbx, sby);
-            const dM = Math.sqrt(info.d2) * spacing;
-            if (dM > reach * spacing) continue;
-            const idx = row + hx;
-            if (dM < dist[idx]) {
-              dist[idx] = dM;
-              widthGrid[idx] = widthM;
-              volumeGrid[idx] = river.volume || 0;
-              orderGrid[idx] = river.order || 1;
-              visibleGrid[idx] = 0;
-              if (dryGrid) dryGrid[idx] = 1;
-            }
           }
         }
       }
@@ -2418,6 +2502,18 @@
     let b = new Float32Array(total);
     const invSpacing = spacing > 0 ? 1 / spacing : 1;
     const accRef = mainVolume > 0 ? mainVolume : 1;
+    const aeffGrid = new Float64Array(total);
+    for (let i = 0; i < total; i++) {
+      const aeff = Math.pow(Math.max(1, drainage[i]) / accRef, STREAM_M);
+      aeffGrid[i] = strength * STREAM_K * aeff;
+    }
+    const resistGrid = hardnessStrength > 0 && hardness
+      ? new Float64Array(total) : null;
+    if (resistGrid) {
+      for (let i = 0; i < total; i++) {
+        resistGrid[i] = 1 + hardnessStrength * (0.5 - hardness[i]) * 2;
+      }
+    }
     for (let it = 0; it < iterations; it++) {
       b.set(a);
       for (let y = 1; y < gridSize - 1; y++) {
@@ -2437,21 +2533,21 @@
           const gy = (hD - hU) * 0.5 * invSpacing;
           let slope = Math.sqrt(gx * gx + gy * gy);
           if (slope > 1.2) slope = 1.2;
-          const aeff = Math.pow(Math.max(1, drainage[idx]) / accRef, STREAM_M);
-          let e = strength * STREAM_K * aeff * Math.pow(slope, STREAM_N);
-          if (hardnessStrength > 0 && hardness) {
-            const resist = 1 + hardnessStrength * (0.5 - hardness[idx]) * 2;
+          let e = aeffGrid[idx] * slope;
+          if (resistGrid) {
+            const resist = resistGrid[idx];
             e *= resist > 0.1 ? resist : 0.1;
           }
           const protect = ridgeProtect ? ridgeProtect[idx] : 0;
           if (protect > 0) e *= 1 - 0.6 * protect;
           if (e > STREAM_MAX_CUT_M) e = STREAM_MAX_CUT_M;
-          const maxCut = h - floor[idx];
+          const fl = floor[idx];
+          const maxCut = h - fl;
           if (e > maxCut) e = maxCut > 0 ? maxCut : 0;
           const lap = hL + hR + hU + hD - 4 * h;
           let value = h - e + diffusion * (1 - 0.35 * protect) * 0.5 * lap;
-          if (value < floor[idx]) value = floor[idx];
-          if (!isFinite(value)) value = floor[idx];
+          if (value < fl) value = fl;
+          if (!isFinite(value)) value = fl;
           b[idx] = value;
         }
       }
@@ -2631,7 +2727,7 @@
   }
 
   function spreadSediment(field, sediment, waterGrid, riverFields, base, gridSize,
-    spacing, threshold, seaLevelMeters, floorDepth, passes) {
+    spacing, threshold, seaLevelMeters, floorDepth, passes, activeMask) {
     const total = field.length;
     const original = new Float32Array(total);
     original.set(sediment);
@@ -2646,7 +2742,7 @@
         for (let x = 1; x < gridSize - 1; x++) {
           const idx = row + x;
           if (waterGrid[idx] || step[idx] >= threshold
-            || activeRiverCell(riverFields, idx)) continue;
+            || (activeMask ? activeMask[idx] : activeRiverCell(riverFields, idx))) continue;
           let sum = 4 * a[idx];
           let count = 4;
           for (let oy = -1; oy <= 1; oy++) {
@@ -2658,7 +2754,7 @@
               if (nx < 1 || nx >= gridSize - 1) continue;
               const nidx = ny * gridSize + nx;
               if (waterGrid[nidx] || step[nidx] >= threshold
-                || activeRiverCell(riverFields, nidx)) continue;
+                || (activeMask ? activeMask[nidx] : activeRiverCell(riverFields, nidx))) continue;
               sum += a[nidx];
               count++;
             }
@@ -2693,17 +2789,26 @@
     const deposition = state.depositionStrength;
     if (!(talus > 0) && !(deposition > 0)) return 0;
     const threshold = state.talusSlopeThreshold;
-    const source = new Float32Array(total);
     const available = new Float32Array(total);
     const slope = computeStepField(field, waterGrid, gridSize, spacing);
     const guard = buildCliffGuard(field, waterGrid, gridSize, spacing, 2);
+    const activeMask = riverFields && riverFields.order
+      ? new Uint8Array(total) : null;
+    if (activeMask) {
+      for (let i = 0; i < total; i++) {
+        if (activeRiverCell(riverFields, i)) activeMask[i] = 1;
+      }
+    }
+    const orderArr = riverFields && riverFields.order
+      ? riverFields.order : new Uint8Array(total);
+    const blocked = new Uint8Array(total);
+    for (let i = 0; i < total; i++) {
+      blocked[i] = waterGrid[i] || guard[i] || (activeMask && activeMask[i]) ? 1 : 0;
+    }
     for (let i = 0; i < total; i++) {
       if (waterGrid[i] || guard[i]) continue;
       const removed = preField[i] - field[i];
-      if (removed > 0) {
-        source[i] = removed;
-        available[i] = removed;
-      }
+      if (removed > 0) available[i] = removed;
     }
     let deposited = 0;
     if (talus > 0) {
@@ -2712,6 +2817,7 @@
         for (let x = 1; x < gridSize - 1; x++) {
           const idx = row + x;
           if (available[idx] <= 0 || slope[idx] < threshold) continue;
+          const fieldC = field[idx];
           let best = -1;
           let bestScore = Infinity;
           let bestDrop = 0;
@@ -2723,8 +2829,8 @@
               const nx = x + ox;
               if (nx < 1 || nx >= gridSize - 1) continue;
               const nidx = ny * gridSize + nx;
-              if (waterGrid[nidx] || guard[nidx] || activeRiverCell(riverFields, nidx)) continue;
-              const drop = field[idx] - field[nidx];
+              if (blocked[nidx]) continue;
+              const drop = fieldC - field[nidx];
               if (!(drop > 0.001)) continue;
               const score = -drop + slope[nidx] * 0.5 - sediment[nidx] * 0.25;
               if (score < bestScore) {
@@ -2751,27 +2857,37 @@
     }
     if (deposition > 0) {
       const radius = 4;
+      const side = radius * 2 + 1;
+      const neighborCount = side * side;
+      const neighborOffset = new Int32Array(neighborCount);
+      const neighborScore = new Float64Array(neighborCount);
+      let ni = 0;
+      for (let oy = -radius; oy <= radius; oy++) {
+        for (let ox = -radius; ox <= radius; ox++) {
+          neighborOffset[ni] = oy * gridSize + ox;
+          neighborScore[ni] = Math.sqrt(ox * ox + oy * oy) * 0.05;
+          ni++;
+        }
+      }
       for (let y = 1; y < gridSize - 1; y++) {
         const row = y * gridSize;
+        const interiorY = y > radius && y + radius < gridSize - 1;
         for (let x = 1; x < gridSize - 1; x++) {
           const idx = row + x;
           if (available[idx] <= 0) continue;
+          const fieldC = field[idx];
           let best = -1;
           let bestScore = Infinity;
-          for (let oy = -radius; oy <= radius; oy++) {
-            const ny = y + oy;
-            if (ny < 1 || ny >= gridSize - 1) continue;
-            for (let ox = -radius; ox <= radius; ox++) {
-              const nx = x + ox;
-              if (nx < 1 || nx >= gridSize - 1) continue;
-              const nidx = ny * gridSize + nx;
-              if (waterGrid[nidx] || guard[nidx] || activeRiverCell(riverFields, nidx)) continue;
-              const order = riverFields && riverFields.order ? riverFields.order[nidx] : 0;
+          if (interiorY && x > radius && x + radius < gridSize - 1) {
+            for (let k = 0; k < neighborCount; k++) {
+              const nidx = idx + neighborOffset[k];
+              if (blocked[nidx]) continue;
+              const order = orderArr[nidx];
               if (order >= 2) continue;
               if (order === 0 && slope[nidx] > threshold * 0.85) continue;
               let score = (order === 1 ? 0 : 1) + slope[nidx] * 0.5
-                + Math.sqrt(ox * ox + oy * oy) * 0.05 - sediment[nidx] * 0.25;
-              const rise = field[nidx] - field[idx];
+                + neighborScore[k] - sediment[nidx] * 0.25;
+              const rise = field[nidx] - fieldC;
               if (rise > 0) score += rise * 0.5;
               if (nidx === idx) score -= 0.5;
               if (score < bestScore) {
@@ -2779,9 +2895,33 @@
                 best = nidx;
               }
             }
+          } else {
+            for (let oy = -radius; oy <= radius; oy++) {
+              const ny = y + oy;
+              if (ny < 1 || ny >= gridSize - 1) continue;
+              const orow = (oy + radius) * side;
+              for (let ox = -radius; ox <= radius; ox++) {
+                const nx = x + ox;
+                if (nx < 1 || nx >= gridSize - 1) continue;
+                const nidx = ny * gridSize + nx;
+                if (blocked[nidx]) continue;
+                const order = orderArr[nidx];
+                if (order >= 2) continue;
+                if (order === 0 && slope[nidx] > threshold * 0.85) continue;
+                let score = (order === 1 ? 0 : 1) + slope[nidx] * 0.5
+                  + neighborScore[orow + ox + radius] - sediment[nidx] * 0.25;
+                const rise = field[nidx] - fieldC;
+                if (rise > 0) score += rise * 0.5;
+                if (nidx === idx) score -= 0.5;
+                if (score < bestScore) {
+                  bestScore = score;
+                  best = nidx;
+                }
+              }
+            }
           }
           if (best < 0) continue;
-          const order = riverFields && riverFields.order ? riverFields.order[best] : 0;
+          const order = orderArr[best];
           const room = capacity - sediment[best];
           if (!(room > 0)) continue;
           let amount = available[idx] * deposition * (order === 1 ? 0.75 : 0.5);
@@ -2799,7 +2939,7 @@
       const floorDepth = STREAM_MAX_TOTAL_M
         + state.riverDepthMaxM * state.riverDepthScale;
       spreadSediment(field, sediment, waterGrid, riverFields, base, gridSize,
-        spacing, threshold, state.seaLevelMeters, floorDepth, 3);
+        spacing, threshold, state.seaLevelMeters, floorDepth, 3, activeMask);
     }
     return deposited;
   }
@@ -2917,16 +3057,41 @@
       }
     }
     if (count === 0) return field[y * gridSize + x];
-    for (let i = 1; i < count; i++) {
-      const value = scratch[i];
-      let j = i - 1;
-      while (j >= 0 && scratch[j] > value) {
-        scratch[j + 1] = scratch[j];
-        j--;
+    const k = (count - 1) >> 1;
+    let lo = 0;
+    let hi = count - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      const pl = scratch[lo];
+      const pm = scratch[mid];
+      const ph = scratch[hi];
+      let pivot;
+      if (pl < pm) {
+        if (pm < ph) pivot = pm;
+        else pivot = pl < ph ? ph : pl;
+      } else if (pl < ph) {
+        pivot = pl;
+      } else {
+        pivot = pm < ph ? ph : pm;
       }
-      scratch[j + 1] = value;
+      let i = lo;
+      let j = hi;
+      while (i <= j) {
+        while (scratch[i] < pivot) i++;
+        while (scratch[j] > pivot) j--;
+        if (i <= j) {
+          const tmp = scratch[i];
+          scratch[i] = scratch[j];
+          scratch[j] = tmp;
+          i++;
+          j--;
+        }
+      }
+      if (k <= j) hi = j;
+      else if (k >= i) lo = i;
+      else break;
     }
-    return scratch[(count - 1) >> 1];
+    return scratch[k];
   }
 
   function buildSlopeMask(field, waterGrid, riverFields, gridSize, spacing, threshold) {
@@ -3422,8 +3587,8 @@
 
   function buildShadeFields(height, size) {
     return {
-      height: blurField(height, size, 1),
-      base: blurField(height, size, 4),
+      height: blurField(height, size, 2),
+      base: blurField(height, size, 6),
     };
   }
 
@@ -3962,12 +4127,13 @@
   }
 
   function buildContours(height, water, size, interval, maxLevels) {
+    const field = blurField(height, size, 2);
     let min = Infinity;
     let max = -Infinity;
-    for (let i = 0; i < height.length; i++) {
+    for (let i = 0; i < field.length; i++) {
       if (water[i]) continue;
-      if (height[i] < min) min = height[i];
-      if (height[i] > max) max = height[i];
+      if (field[i] < min) min = field[i];
+      if (field[i] > max) max = field[i];
     }
     const empty = {
       enabled: true,
@@ -4004,10 +4170,10 @@
         const i01 = i00 + size;
         const i11 = i01 + 1;
         if (water[i00] || water[i10] || water[i01] || water[i11]) continue;
-        const v00 = height[i00];
-        const v10 = height[i10];
-        const v01 = height[i01];
-        const v11 = height[i11];
+        const v00 = field[i00];
+        const v10 = field[i10];
+        const v01 = field[i01];
+        const v11 = field[i11];
         let cellMin = v00;
         let cellMax = v00;
         if (v10 < cellMin) cellMin = v10;
@@ -4286,7 +4452,7 @@
           add(5);
           add(extras.riverDensityMinOrder || 0);
         }
-        if (extras.riverDensityScoreMin !== 2) {
+        if (extras.riverDensityScoreMin !== 2.0) {
           add(6);
           add(Math.round((extras.riverDensityScoreMin || 0) * 1000));
         }
@@ -4545,7 +4711,7 @@
           earlyConflict = resolveAoiRiversLiangBarsky(earlyRivers, size,
             state.riverCrossingClearanceM, {
               corridor: true,
-              visibleOnly: false,
+              visibleOnly: true,
               nodeExclusion: state.riverCrossingNodeExclusionM,
             });
         }
@@ -4911,7 +5077,7 @@
         aoiConflict = earlyConflict || resolveAoiRiversLiangBarsky(rivers, size,
           state.riverCrossingClearanceM, {
             corridor: true,
-            visibleOnly: false,
+            visibleOnly: true,
             nodeExclusion: state.riverCrossingNodeExclusionM,
           });
       } else {
@@ -5055,7 +5221,7 @@
       && state.riverCrossingGate === 'liang-barsky'
       ? evaluateAoiRiversLiangBarsky(rivers, size, state.riverCrossingClearanceM, {
         corridor: true,
-        visibleOnly: false,
+        visibleOnly: true,
         nodeExclusion: state.riverCrossingNodeExclusionM,
       })
       : null;
@@ -5159,6 +5325,7 @@
       structureRidgeWavelengthM: state.structureRidgeWavelengthM,
       structureValleyWavelengthM: state.structureValleyWavelengthM,
       structureWarpWavelengthM: state.structureWarpWavelengthM,
+      structureWarpAmplitudeM: state.structureWarpAmplitudeM,
       structureWarpStrength: state.structureWarpStrength,
       structureFbmStrength: state.structureFbmStrength,
       structureRidgeStrength: state.structureRidgeStrength,
@@ -5275,6 +5442,7 @@
       structureRidgeWavelengthM: state.structureRidgeWavelengthM,
       structureValleyWavelengthM: state.structureValleyWavelengthM,
       structureWarpWavelengthM: state.structureWarpWavelengthM,
+      structureWarpAmplitudeM: state.structureWarpAmplitudeM,
       structureWarpStrength: state.structureWarpStrength,
       structureFbmStrength: state.structureFbmStrength,
       structureRidgeStrength: state.structureRidgeStrength,
@@ -5605,7 +5773,7 @@
       'microreliefMeters', 'worldMeters', 'reliefMeters', 'seaLevelMeters',
       'structureStrength', 'structureAmplitudeM', 'structureWavelengthM',
       'structureRidgeWavelengthM', 'structureValleyWavelengthM',
-      'structureWarpWavelengthM', 'structureWarpStrength', 'structureOctaves',
+      'structureWarpWavelengthM', 'structureWarpAmplitudeM', 'structureWarpStrength', 'structureOctaves',
       'structureLacunarity', 'structurePersistence', 'structureHeightLow',
       'structureFbmStrength', 'structureRidgeStrength', 'structureValleyStrength',
       'structureBillowStrength', 'structureRidgeSlopeLow', 'structureRidgeSlopeSpan',
@@ -5722,7 +5890,7 @@
     const reach = bandHalf + RIVER_WATER_AA_PX;
     const reach2 = reach * reach;
     const aaSpan = RIVER_WATER_AA_PX;
-    const aaStart = bandHalf + aaSpan * 0.5;
+    const aaOuter = bandHalf + aaSpan * 0.5;
     function markSegment(ax, ay, bx, by) {
       const pad = coverage ? Math.max(coreHalf, reach) : coreHalf;
       const minX = Math.max(0, Math.floor(Math.min(ax, bx) - pad));
@@ -5756,7 +5924,8 @@
           }
           if (d2 > reach2) continue;
           const d = Math.sqrt(d2);
-          const cov = clamp((aaStart - d) / aaSpan, 0, 1);
+          const covT = clamp((aaOuter - d) / aaSpan, 0, 1);
+          const cov = covT * covT * (3 - 2 * covT);
           const idx = row + x;
           if (cov > coverage[idx]) coverage[idx] = cov;
           if (band && cov >= RIVER_WATER_COVERAGE_THRESHOLD) band[idx] = 1;
@@ -6233,7 +6402,7 @@
     }
     const chunkConfluenceMetrics = source.params.riverProfileCarve
       ? mergeConfluenceWater(rivers, windowSamples, 1, waterCoverage, waterBand,
-        riverWater, waterDepth, null)
+        riverWater, waterDepth, water)
       : emptyConfluenceMetrics();
     const waterBandMetrics = measureWaterBand(windowSamples, waterBand, waterCoverage);
     let waterBandMinHalf = Infinity;
@@ -6445,7 +6614,8 @@
       if (materialShares[i] > materialShares[materialDominant]) materialDominant = i;
     }
     const surfaceDetail = measureSurfaceDetail(height, surfaceWater, windowSamples);
-    const shadeFields = buildShadeFields(height, windowSamples);
+    const shadeFields = source.shadeHeight && source.shadeBase
+      ? null : buildShadeFields(height, windowSamples);
     const minLevel = source.params.seaLevelMeters;
     const seaLevel = minLevel;
     let waterFlatFail = 0;
@@ -6781,6 +6951,7 @@
       parts.push(state.structureRidgeWavelengthM.toFixed(3));
       parts.push(state.structureValleyWavelengthM.toFixed(3));
       parts.push(state.structureWarpWavelengthM.toFixed(3));
+      parts.push(state.structureWarpAmplitudeM.toFixed(3));
       parts.push(state.structureWarpStrength.toFixed(3));
       parts.push(state.structureFbmStrength.toFixed(3));
       parts.push(state.structureRidgeStrength.toFixed(3));
@@ -6807,7 +6978,8 @@
       if (state.valleyBlendStrength > 0) parts.push('vb'
         + state.valleyBlendStrength.toFixed(3));
       if (state.riverDensityMinOrder !== 2) parts.push('dm' + state.riverDensityMinOrder);
-      if (state.riverDensityScoreMin !== 2) parts.push('ds' + state.riverDensityScoreMin.toFixed(3));
+      if (state.riverDensityScoreMin !== 2.0) parts.push('ds'
+        + state.riverDensityScoreMin.toFixed(3));
       if (!state.riverCrossingCheck) parts.push('xc0');
     } else {
       parts.push('s0');

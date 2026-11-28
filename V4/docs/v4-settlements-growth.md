@@ -152,6 +152,39 @@ Vor dem Siedlungs-Track: Klimazonen, Biome, Vegetation und Baumgrenzen
 (`v4-world-climate-biomes.md`). Erst daraus ergeben sich Fruchtbarkeit,
 Baumaterial, Weideland und damit ein sinnvoller Bauplatz-Score.
 
+## 11a. Externe Referenzen (2026-11-28)
+
+- **ocyj/city-growth** (MIT, MATLAB; Semboloni 2008 „Hierarchy, cities size
+  distribution and Zipf's law"): hierarchischer Wirtschaftsfluss in einer
+  Nation erzeugt Zipf/Rank-Size; Migration und räumliche Störungen getestet.
+  Übernehmen: Rank-Size als Verteilungsregel der Ziel-Specs (1–2 große Städte,
+  viele kleine), hierarchischer Fluss + Migration als spätere
+  Simulationsmechanik. Kein Code-Import.
+- **abrightmoore/ProceduralSettlementsInMinecraft** (2019) +
+  **GDMC2020_ChronicleChallenge**: modulare Struktur-Generatoren
+  (House/TownSquare, chosenVariant), materialgetriebene Gebäudetypen
+  (Wasser→Farm, Holz→Cottage, Erz→Mine, Stein→Festung), Agenten mit eigenem
+  Stil (Kinder erben), terrain-agnostisches Bauen via Stelzen/Cluster,
+  Chronik/Almanach mit Ereignissen, Bauherren und Orten.
+  Übernehmen: Material→Gebäudetyp-Regeln, Stelzen/Cluster als
+  Hanglagen-Antwort, Chronik-Ereignisstrom mit Almanach-Struktur.
+- **aldrinminosa/Team-Keimusho-GDMC-Submission**: Multi-Biom-Siedlungen,
+  Terrain-Reforming, Straßennetz. Referenz für terrain-adaptierte Straßen.
+- **simonkarman/drifts-of-decades** (TS): geschichtete Weltgenerierung
+  (Wälder, Siedlungen, Flüsse). Referenz für die Layer-Trennung.
+- **CVersi/aether-world-workbench**: Siedlungsplanungs-Tool. Referenz für den
+  Settlement-Inspector.
+
+Konsequenzen:
+- Ziel-Specs folgen einer Rank-Size-Verteilung statt fester Quoten.
+- Gebäudetypen entstehen aus Biom/Material (Erweiterung der Ziel-Specs).
+- Hanglagen: Stelzen/Cluster als Ergänzung zu Ebnung/Stützmauern.
+- Chronik/History-API mit Almanach-Struktur (Siedlungsname, Bauherren,
+  Ereignisse, Orte).
+- Libs/DB: POC-Core bleibt libfrei/deterministisch; Godot/Spiel darf SQLite
+  und Libraries für Chronik/UI/Rendering nutzen, Core-Algorithmen bleiben
+  portabel.
+
 ## 12. Ablauf und Prüf-Schritte (visuell)
 
 Grundsatz: Jeder Schritt ist einzeln prüfbar, möglichst visuell, mit
