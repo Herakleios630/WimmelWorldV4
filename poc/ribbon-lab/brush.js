@@ -1,44 +1,41 @@
 "use strict";
+function setVal(id, v) {
+  const el = $(id);
+  if (el) el.value = v;
+}
 function readControls() {
   S.view = $("view").value;
   S.kernel = $("kernel").value;
   S.xa = +$("xa").value;
   S.xc = +$("xc").value;
   S.cw = +$("cw").value;
-  S.bank = +$("bank").value;
-  S.aue = +$("aue").value;
-  S.wall = +$("wall").value;
-  S.margin = +$("margin").value;
-  S.water = +$("water").value;
-  S.tiefe = +$("tiefe").value;
-  S.bankH = +$("bankh").value;
+  S.sizeB = +$("sizeb").value;
+  S.aueOffset = +$("aueoffset").value;
   S.aueSlope = +$("aueslope").value;
-  S.slope = +$("slope").value;
   S.roughness = +$("rough").value;
   S.wavelength = +$("wavelength").value;
-  S.falloff = +$("falloff").value;
   S.sourceTaper = +$("sourcetaper").value;
-  S.asym = $("asym").checked;
-  S.uphill = +$("uphill").value;
-  S.downhill = +$("downhill").value;
   S.scale = +$("scale").value;
-  S.influence = +$("influence").value;
-  S.aueFactor = +$("auefactor").value;
-  S.cMax = +$("cmax").value;
-  S.fMax = +$("fmax").value;
-  S.aueOffset = +$("aueoffset").value;
-  S.sMax = +$("smax").value;
+  S.a0 = +$("a0").value;
+  S.lam = +$("lam").value;
+  S.T0 = +$("t0").value;
+  S.wmin = +$("wmin").value;
+  S.wmax = +$("wmax").value;
+  S.freeboard = +$("freeboard").value;
+  S.minDrop = +$("mindrop").value;
+  S.slope = +$("slope").value;
   S.render = $("render").value;
   TERRAIN.scale = +$("terrainscale").value;
-  S.shrink = $("shrink").checked;
   S.perZone = $("perzone").checked;
   S.curvX = $("curvx").checked;
   S.centerline = $("centerline").checked;
   S.debug = $("debug").checked;
   S.baseShade = $("baseshade").checked;
-  S.sizeB = +$("sizeb").value;
-  const keys = ["xa", "xc", "cw", "sizeb", "bank", "aue", "auefactor", "cmax", "fmax", "aueoffset", "wall", "smax", "margin", "falloff", "sourcetaper", "scale", "influence", "water", "tiefe", "bankh", "aueslope", "rough", "wavelength", "uphill", "downhill", "terrainscale", "slope"];
-  for (let i = 0; i < keys.length; i++) $(keys[i] + "_v").textContent = $(keys[i]).value;
+  const keys = ["xa", "xc", "cw", "sizeb", "aueoffset", "aueslope", "rough", "wavelength", "sourcetaper", "scale", "a0", "lam", "t0", "wmin", "wmax", "freeboard", "mindrop", "terrainscale", "slope"];
+  for (let i = 0; i < keys.length; i++) {
+    const out = $(keys[i] + "_v");
+    if (out) out.textContent = $(keys[i]).value;
+  }
 }
 let timer = 0;
 function schedule() {
@@ -62,17 +59,58 @@ function generateTerrain() {
   TERRAIN.active = true;
   TERRAIN.raw = false;
 }
+function generateAdaptiveTerrain(kind) {
+  if (!TERRAIN.grid) TERRAIN.grid = new Float32Array(GRID * GRID);
+  for (let y = 0; y < GRID; y++) {
+    for (let x = 0; x < GRID; x++) {
+      const wx = (x + 0.5) * CELL;
+      const wy = (y + 0.5) * CELL;
+      const m = kind === "mountain" ? 1 : kind === "plain" ? 0 : 1 - smoother5(clamp01((wx - 240) / 420));
+      const trend = 0.6 - 0.0003 * wx - (kind === "plain" ? 0.08 : 0);
+      const n1 = vnoise(wx / 260 + 11.2, wy / 260 + 7.4);
+      const n2 = vnoise(wx / 72 + 3.7, wy / 72 + 19.1);
+      const n3 = vnoise(wx / 26 + 5.5, wy / 26 + 2.2);
+      let v = trend + (n1 - 0.5) * 0.05 + m * ((n2 - 0.5) * 0.36 + (n3 - 0.5) * 0.14);
+      v = Math.max(0, Math.min(1, v));
+      TERRAIN.grid[y * GRID + x] = v;
+    }
+  }
+  TERRAIN.active = true;
+  TERRAIN.raw = false;
+}
 function applyPreset(name) {
-  const raw = PRESETS[name];
+  const mixed = name === "mountain" || name === "plain";
+  const raw = mixed ? PRESETS.adaptive : PRESETS[name];
   if (!raw) return;
-  $("sizeb").value = name === "confluence" ? "0.65" : "1";
-  $("slope").value = name === "slope" ? "8" : "0";
-  if (name === "terrain") {
-    generateTerrain();
-    TERRAIN.active = true;
-    $("slope").value = "0";
+  setVal("sizeb", name === "confluence" ? "0.65" : "1");
+  setVal("slope", name === "slope" ? "8" : "0");
+  if (name === "plain") {
+    generateAdaptiveTerrain("plain");
+    setVal("a0", "160");
+    setVal("lam", "8");
+    setVal("t0", "110");
+    setVal("wmin", "0.5");
+    setVal("wmax", "1.6");
+  } else if (name === "mountain") {
+    generateAdaptiveTerrain("mountain");
+    setVal("a0", "30");
+    setVal("lam", "14");
+    setVal("t0", "50");
+    setVal("wmin", "0.15");
+    setVal("wmax", "0.9");
   } else {
-    TERRAIN.active = false;
+    if (name === "adaptive" || name === "terrain") {
+      if (name === "adaptive") generateAdaptiveTerrain("adaptive");
+      else generateTerrain();
+      setVal("slope", "0");
+    } else {
+      TERRAIN.active = false;
+    }
+    setVal("a0", "120");
+    setVal("lam", "10");
+    setVal("t0", "90");
+    setVal("wmin", "0.35");
+    setVal("wmax", "1.6");
   }
   if (Array.isArray(raw[0][0])) {
     S.polylines = raw.map((river) => river.map((p) => p.slice()));
@@ -293,6 +331,11 @@ function autoValley() {
       break;
     }
   }
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 1; i + 1 < pts.length; i++) {
+      pts[i] = [(pts[i - 1][0] + 2 * pts[i][0] + pts[i + 1][0]) / 4, (pts[i - 1][1] + 2 * pts[i][1] + pts[i + 1][1]) / 4];
+    }
+  }
   if (pts.length >= 2) S.polylines = [pts.map((p) => p.slice())];
   const prev = $("terrainmsg") ? $("terrainmsg").textContent : "";
   setTerrainMsg((prev ? prev + " - " : "") + "Auto-Tal: " + pts.length + " Stuetzpunkte");
@@ -396,8 +439,23 @@ $("clear").addEventListener("click", () => {
   render();
 });
 S.shot = params.get("shot") === "1";
+if (S.shot) {
+  document.body.style.background = "#000";
+  document.body.style.margin = "0";
+  const app = $("app");
+  if (app) {
+    app.style.padding = "0";
+    app.style.gap = "0";
+  }
+  const panel = $("panel");
+  if (panel) panel.style.display = "none";
+  const metrics = $("metrics");
+  if (metrics) metrics.style.display = "none";
+  const stage = $("stage");
+  if (stage) stage.style.border = "none";
+}
 if (params.has("hscale")) $("terrainscale").value = params.get("hscale");
-const numKeys = ["xa", "xc", "cw", "bank", "aue", "auefactor", "cmax", "fmax", "aueoffset", "wall", "smax", "margin", "slope", "falloff", "sourcetaper", "uphill", "downhill", "terrainscale", "scale", "influence"];
+const numKeys = ["xa", "xc", "cw", "sizeb", "aueoffset", "aueslope", "rough", "wavelength", "sourcetaper", "scale", "a0", "lam", "t0", "wmin", "wmax", "freeboard", "mindrop", "slope", "terrainscale"];
 for (let i = 0; i < numKeys.length; i++) {
   if (params.has(numKeys[i])) $(numKeys[i]).value = params.get(numKeys[i]);
 }
@@ -405,11 +463,12 @@ const selKeys = ["view", "render", "kernel"];
 for (let i = 0; i < selKeys.length; i++) {
   if (params.has(selKeys[i])) $(selKeys[i]).value = params.get(selKeys[i]);
 }
-const chkKeys = ["shrink", "perzone", "curvx", "centerline", "debug", "baseshade", "asym"];
+const chkKeys = ["perzone", "curvx", "centerline", "debug", "baseshade"];
 for (let i = 0; i < chkKeys.length; i++) {
   if (params.has(chkKeys[i])) $(chkKeys[i]).checked = params.get(chkKeys[i]) === "1";
 }
-applyPreset(PRESETS[params.get("preset")] ? params.get("preset") : "bend");
+const presetName = params.get("preset");
+applyPreset(PRESETS[presetName] ? presetName : presetName === "mountain" || presetName === "plain" ? presetName : "bend");
 readControls();
 render();
 const terrainBin = params.get("terrainBin");
