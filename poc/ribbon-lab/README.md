@@ -51,6 +51,33 @@ smoother5(t))` mit `Bext = base(edge) + grad(base)(edge)·(p-edge)`
 (slope-matched). `w=1` bis `aueEnd`, Quintic bis `aueEnd+f`, aussen 0:
 `h = base + (T-base)*w`; Δ und ∇Δ am Rand ~0.
 
+## Fix: laterale Referenzachse (Displacement-Klingen)
+
+**Ursache.** `computeGrid` hat das laterale Profil pro Sample auf der
+unendlichen Normalen dieses Samples ausgewertet: `u = |(p-q)·n(q)|` mit
+`q.n` der lokalen Normale. Ausserhalb von Boegen bzw. an Enden kurzer
+v2-Edge-Fragmente liegt die Tangentialverlaengerung eines Samples aber weit
+weg vom echten Fluss, waehrend `(p-q)·n(q) ≈ 0` bleibt. Solche Zellen bekamen
+`u≈0` und damit den vollen Kanal-Cut (`targetAt`-Zweig `u<=bankEnd`), obwohl
+sie 100-250 m lateral entfernt waren. Ergebnis: lange, duenne rote
+Cut-„Klingen" senkrecht/diagonal zum Fluss in der Displacement-Ansicht; die
+Height-Ansicht kaschierte sie ueber die Hillshade-Glaettung. Die
+Sample-Statistiken (`W`, `a`, `Aue/W`, Levee/Backswamp) waren davon
+unberuehrt, nur die Grid-Metriken (`maxCut`, `maxGrad`, `maxKnick`) wurden
+von den falschen Cuts dominiert.
+
+**Fix.** Die laterale Koordinate ist jetzt der Abstand zur **naechsten
+endlichen Zentrumsstrecke** (`u = sqrt(bd)` aus den beiden Segmenten des
+naechsten Samples, Fallback Punktabstand); die Seite kommt aus dem Vorzeichen
+der Normale des naechsten Samples. Damit gilt das Levee/Backswamp/Aue-Profil
+nur innerhalb `bankEnd..aueEnd` entlang der lokalen Normalen, `B_ext`/Falloff
+nur ausserhalb `aueEnd`, `w` faellt C² bis `aueEnd+f` und ist ausserhalb 0;
+kein Band laeuft ueber das Edge-Ende hinaus. Bei mehreren Edges bleibt die
+gewichtete Mischung (longitudinaler Kernel × laterales `w`), sodass
+ueberlappende Aue-Baender gemittelt statt addiert werden. Das Modell
+(`W`, `targetAt`, Zonen, Ratio/floodplainWidth) bleibt unveraendert;
+Determinismus und RNG sind unberuehrt (reine, seed-freie Auswertung).
+
 **Quelle/Muendung/Konfluenz.** SourceTaper und ein kurzer Muendungstaper
 skalieren bei manuellen Linien `a,f,depth,bank` gemeinsam und blenden den
 Kanal-Cut gegen das Gelaende. v2-Edge-Kanten bleiben an gemeinsamen Knoten
@@ -105,15 +132,20 @@ Server `python -m http.server 8768 --directory poc`, Edge headless,
 
 | Shot | View | Messwerte |
 | --- | --- | --- |
-| `lab_section_mountain.png` | height | W 648.12 m, a 84.6 m, Aue/W 7.9 [6.6-8.4], Bettfehler 0.000, AueCut 0.21, maxCut 14.78, maxFill 1.95, maxGrad 3.886, maxKnick 19.942, Levee 1.00, Backswamp 0.32, hash 70d6b88f |
-| `lab_section_plain.png` | height | W 186.31 m, a 84.1 m, Aue/W 7.0 [6.9-7.0], Bettfehler 0.000, AueCut 0.32, maxCut 2.20, maxFill 0.63, maxGrad 0.519, maxKnick 2.211, Levee 1.00, Backswamp 0.32, hash 55e3eceb |
-| `lab_section_delta.png` | height | W 55.34 m, a 54.6 m, Aue/W 7.7 [7.0-7.9], Bettfehler 0.000, AueCut 0.32, maxCut 7.99, maxFill 1.53, maxGrad 1.812, maxKnick 8.088, Levee 0.97, Backswamp 0.32, hash c03bf128 |
+| `lab_section_mountain.png` | height | W 648.12 m, a 84.6 m, Aue/W 7.9 [6.6-8.4], Bettfehler 0.000, AueCut 0.31, maxCut 3.16, maxFill 1.74, maxGrad 0.440, maxKnick 1.699, Levee 1.00, Backswamp 0.32, Rand 0.021, hash 47910edf |
+| `lab_section_plain.png` | height | W 186.31 m, a 84.1 m, Aue/W 7.0 [6.9-7.0], Bettfehler 0.000, AueCut 0.32, maxCut 2.22, maxFill 0.86, maxGrad 0.290, maxKnick 0.925, Levee 1.00, Backswamp 0.32, Rand 0.004, hash e97ee284 |
+| `lab_section_delta.png` | height | W 55.34 m, a 54.6 m, Aue/W 7.7 [7.0-7.9], Bettfehler 0.000, AueCut 0.32, maxCut 4.56, maxFill 1.15, maxGrad 1.099, maxKnick 4.609, Levee 0.97, Backswamp 0.32, Rand 0.011, hash 80418386 |
+| `lab_section_mountain_disp.png` | displacement | dieselben Werte, Cut range −3.16..1.74 m, keine Klingen |
+| `lab_section_plain_disp.png` | displacement | dieselben Werte, Cut range −2.22..0.86 m, keine Klingen |
+| `lab_section_delta_disp.png` | displacement | dieselben Werte, Cut range −4.56..1.15 m, keine Klingen |
 
-Per Read geprueft: Gebirge zeigt zwei Fluesse in dunklen Talzuegen, schmalen
-Kanal und steile Kanalwand (maxKnick ~19.9 m). Ebene zeigt den Fluss quer
-durchs Fenster, breite Aue (Aue/W 7.0) mit sichtbarer Levee-Signatur
-(maxFill 0.63). Delta zeigt das geglaettete Meer (29.8 % Seeanteil), Muendung
-rechts der Mitte und ruhigere Δ-Werte ausserhalb der steilen Kanalwand. Die
+Per Read geprueft: Gebirge zeigt zwei Fluesse in dunklen Talzuegen mit lokalem
+Kanal-Cut und Levee/Backswamp-Signatur entlang des Flusslaufs; Ebene zeigt den
+Fluss quer durchs Fenster, breite Aue (Aue/W 7.0) mit sichtbarer Levee-Signatur
+(maxFill 0.86); Delta zeigt das geglaettete Meer (29.8 % Seeanteil), Muendung
+rechts der Mitte und ruhigere Δ-Werte ausserhalb der Kanalwand. In den drei
+Displacement-Shots folgt Rot/Gruen lokal dem Fluss; die frueheren langen
+senkrechten/diagonalen roten Klingen ausserhalb der Aue sind weg. Die
 Height-Ansicht glaettet fuer Float-Terrain nur die Hillshade-Normalen
 (sigma 6 Zellen) und die Wasserdecke (sigma 12), um die Dreiecks-/Maskenkanten
 des 69-m-v2-Rasters nicht als Mesh-Linien zu zeigen; Geometrie und Metriken
@@ -140,16 +172,17 @@ RiverLine.
 - `node --check lab.js river.js render.js brush.js tools/export_sections.js`
   OK; kein BOM; alle Dateien <800 Zeilen (max. 618).
 - Export deterministisch: Terrain-Hash `93d449fd`; Sektions-Hashes der
-  gerenderten Δ-Ansicht `70d6b88f` / `55e3eceb` / `c03bf128`.
+  gerenderten Δ-Ansicht `47910edf` / `e97ee284` / `80418386`.
 - Headless gerendert mit `--window-size=768,768`,
   `--virtual-time-budget=20000`, Screenshots per Read geprueft; keine
   Aenderung ausserhalb `poc/ribbon-lab`, `poc/world-v2` unveraendert.
 
 ## Offene Punkte
 
-- Der Kanal bleibt bewusst ohne `C_max` cut-first; im Gebirge entstehen
-  maxCut 14.78 m und maxGrad 3.886 m als steile Kanalwand, nicht als breite
-  Aue-Fläche (AueCut 0.21 m).
+- Der Kanal bleibt bewusst ohne `C_max` cut-first; die frueheren Extremwerte
+  (maxCut 14.78, maxGrad 3.886, maxKnick 19.942 im Gebirge) waren die
+  Displacement-Klingen des Referenzachsen-Fehlers, nicht die Aue. Nach dem Fix
+  liegen sie bei 3.16 / 0.440 / 1.699, AueCut ~0.31 m.
 - `a0/lam/T0/wmin/wmax` wirken nur noch im Ratio-Fallback fuer manuelle
   Linien; v2-Kanten nutzen `width`/`depth`/`floodplainWidth` direkt.
 - `sampleMonotone` liefert das v2-Raster (69 m); das 1-km-Fenster wirkt im

@@ -317,6 +317,9 @@ function computeGrid() {
             s0 = seg[0].s + (seg[1].s - seg[0].s) * t;
           }
         }
+        const nSign = (px - q0.x) * q0.nx + (py - q0.y) * q0.ny;
+        const side = nSign >= 0 ? 1 : -1;
+        const uLat = isFinite(bd) ? Math.sqrt(bd) : Math.hypot(px - q0.x, py - q0.y);
         let wr = 0;
         let tr = 0;
         let kwr = 0;
@@ -326,9 +329,7 @@ function computeGrid() {
         for (let i = Math.max(0, near - half); i <= Math.min(smp.length - 1, near + half); i++) {
           const q = smp[i];
           const ds = q.s - s0;
-          const n = (px - q.x) * q.nx + (py - q.y) * q.ny;
-          const u = Math.abs(n);
-          const side = n >= 0 ? 1 : -1;
+          const u = uLat;
           const lw = lateralW(u, q);
           if (lw <= 0) continue;
           const z = u <= q.hw ? 0 : u <= q.bankEnd ? 1 : u <= q.aueEnd ? 2 : 3;
@@ -342,7 +343,7 @@ function computeGrid() {
           if (ds < -X || ds > X) continue;
           const k = kernelAt(ds / X);
           if (k <= 0) continue;
-          const oa = q.openAmt > 0 && n * q.openSide > 0 ? q.openAmt : 0;
+          const oa = q.openAmt > 0 && nSign * q.openSide > 0 ? q.openAmt : 0;
           const T = targetAt(u, q, b, px, py, side);
           const TT = oa > 0 ? T * (1 - oa) + openTargetAt(u, q, b) * oa : T;
           if (!(u > q.bankEnd && u <= q.aueEnd)) pureAue = false;
