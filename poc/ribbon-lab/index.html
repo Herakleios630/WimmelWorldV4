@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ribbon Lab - normiertes Laengsmittel</title>
+<title>Ribbon Lab - adaptives Laengsmittel</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;background:#12161b;color:#c7d3de;font:12px/1.45 "Segoe UI",system-ui,sans-serif}
@@ -36,9 +36,12 @@ button:hover{background:#26333f}
 <div id="metrics"></div>
 </div>
 <aside id="panel">
-<h1>Ribbon Lab - normiertes Laengsmittel</h1>
+<h1>Ribbon Lab - adaptives Laengsmittel</h1>
 <h2>Preset</h2>
 <div class="btns">
+<button data-preset="adaptive">Adaptiv</button>
+<button data-preset="mountain">Gebirge</button>
+<button data-preset="plain">Ebene</button>
 <button data-preset="straight">Gerade</button>
 <button data-preset="bend">90-Bogen</button>
 <button data-preset="s">S-Kurve</button>
@@ -56,7 +59,7 @@ button:hover{background:#26333f}
 <option value="delta">Delta (Graustufen)</option>
 <option value="height">Hoehe (Hillshade)</option>
 <option value="zone">Zone (Farben)</option>
-<option value="section">Querschnitt alt/neu</option>
+<option value="section">Querschnitt Ge/Be</option>
 <option value="displacement">Displacement (Rot/Weiss/Gruen)</option>
 <option value="weight">Weight (w 0..1)</option>
 <option value="gradient">Gradient |dD|</option>
@@ -70,48 +73,35 @@ button:hover{background:#26333f}
 <label><input type="checkbox" id="centerline"> Centerline</label>
 <label><input type="checkbox" id="debug"> Debug</label>
 <label><input type="checkbox" id="baseshade" checked> Basisschattierung</label>
-<label><input type="checkbox" id="asym"> Hang asymmetrisch</label>
+<label><input type="checkbox" id="perzone"> Per-Zonen-X</label>
+<label><input type="checkbox" id="curvx" checked> X Kurve</label>
 </div>
 <div id="dominance" class="hint"></div>
-<h2>Modell</h2>
+<h2>Profil</h2>
 <div class="row"><div class="lbl"><span>Xa Aue/Wall</span><output id="xa_v">20</output></div><input id="xa" type="range" min="10" max="120" step="1" value="20"></div>
 <div class="row"><div class="lbl"><span>Xc Kanal/Bank</span><output id="xc_v">8</output></div><input id="xc" type="range" min="2" max="30" step="1" value="8"></div>
 <div class="row"><div class="lbl"><span>Kernel</span></div><select id="kernel"><option value="cos">Cosinus</option><option value="gauss">Gauss</option></select></div>
 <div class="row"><div class="lbl"><span>Kanalbreite A</span><output id="cw_v">8</output></div><input id="cw" type="range" min="2" max="12" step="0.5" value="8"></div>
 <div class="row"><div class="lbl"><span>Groesse B (A=1)</span><output id="sizeb_v">1</output></div><input id="sizeb" type="range" min="0.5" max="2" step="0.05" value="1"></div>
-<div class="row"><div class="lbl"><span>Eintiefung</span><output id="water_v">0.8</output></div><input id="water" type="range" min="0" max="5" step="0.1" value="0.8"></div>
-<div class="row"><div class="lbl"><span>Tiefe</span><output id="tiefe_v">1.2</output></div><input id="tiefe" type="range" min="0.5" max="4" step="0.1" value="1.2"></div>
-<div class="row"><div class="lbl"><span>Bankhoehe</span><output id="bankh_v">0.5</output></div><input id="bankh" type="range" min="0" max="1.5" step="0.1" value="0.5"></div>
-<div class="row"><div class="lbl"><span>Aue-Neigung %</span><output id="aueslope_v">1.5</output></div><input id="aueslope" type="range" min="0" max="5" step="0.1" value="1.5"></div>
-<div class="row"><div class="lbl"><span>Roughness</span><output id="rough_v">0.2</output></div><input id="rough" type="range" min="0" max="0.6" step="0.05" value="0.2"></div>
-<div class="row"><div class="lbl"><span>Wellenlaenge</span><output id="wavelength_v">25</output></div><input id="wavelength" type="range" min="10" max="60" step="1" value="25"></div>
-<div class="row"><div class="lbl"><span>Bank</span><output id="bank_v">10</output></div><input id="bank" type="range" min="2" max="30" step="1" value="10"></div>
-<div class="row"><div class="lbl"><span>Aue</span><output id="aue_v">45</output></div><input id="aue" type="range" min="10" max="240" step="1" value="45"></div>
-<div class="row"><div class="lbl"><span>Aue-Faktor</span><output id="auefactor_v">1.75</output></div><input id="auefactor" type="range" min="1.5" max="2" step="0.05" value="1.75"></div>
-<div class="row"><div class="lbl"><span>Wall</span><output id="wall_v">18</output></div><input id="wall" type="range" min="5" max="120" step="1" value="18"></div>
-<div class="row"><div class="lbl"><span>C_max Cut</span><output id="cmax_v">3</output></div><input id="cmax" type="range" min="0.5" max="8" step="0.1" value="3"></div>
-<div class="row"><div class="lbl"><span>F_max Fill</span><output id="fmax_v">0.5</output></div><input id="fmax" type="range" min="0" max="2" step="0.05" value="0.5"></div>
+<div class="row"><div class="lbl"><span>a0 Aue-Basis</span><output id="a0_v">120</output></div><input id="a0" type="range" min="40" max="260" step="5" value="120"></div>
+<div class="row"><div class="lbl"><span>lambda Querneigung</span><output id="lam_v">10</output></div><input id="lam" type="range" min="0" max="30" step="0.5" value="10"></div>
+<div class="row"><div class="lbl"><span>T0 Talbreite</span><output id="t0_v">90</output></div><input id="t0" type="range" min="20" max="240" step="5" value="90"></div>
+<div class="row"><div class="lbl"><span>wmin Tal-Gate</span><output id="wmin_v">0.35</output></div><input id="wmin" type="range" min="0" max="1" step="0.05" value="0.35"></div>
+<div class="row"><div class="lbl"><span>wmax Tal-Gate</span><output id="wmax_v">1.6</output></div><input id="wmax" type="range" min="1" max="3" step="0.05" value="1.6"></div>
+<div class="row"><div class="lbl"><span>freeboard</span><output id="freeboard_v">0.4</output></div><input id="freeboard" type="range" min="0" max="2" step="0.05" value="0.4"></div>
+<div class="row"><div class="lbl"><span>minDrop m/m</span><output id="mindrop_v">0.0015</output></div><input id="mindrop" type="range" min="0" max="0.01" step="0.0005" value="0.0015"></div>
 <div class="row"><div class="lbl"><span>aueOffset</span><output id="aueoffset_v">0.2</output></div><input id="aueoffset" type="range" min="-0.3" max="0.5" step="0.05" value="0.2"></div>
-<div class="row"><div class="lbl"><span>s_max</span><output id="smax_v">0.25</output></div><input id="smax" type="range" min="0.05" max="0.5" step="0.01" value="0.25"></div>
-<div class="row"><div class="lbl"><span>Margin</span><output id="margin_v">5</output></div><input id="margin" type="range" min="0" max="20" step="1" value="5"></div>
-<div class="row"><div class="lbl"><span>Falloff (x Aue)</span><output id="falloff_v">1</output></div><input id="falloff" type="range" min="0.25" max="1.5" step="0.05" value="1"></div>
-<div class="row"><div class="lbl"><span>Massstab</span><output id="scale_v">0.5</output></div><input id="scale" type="range" min="0.25" max="1.5" step="0.05" value="0.5"></div>
-<div class="row"><div class="lbl"><span>Influence (x Aue)</span><output id="influence_v">1</output></div><input id="influence" type="range" min="0.25" max="4" step="0.05" value="1"></div>
+<div class="row"><div class="lbl"><span>Aue-Neigung %</span><output id="aueslope_v">1.5</output></div><input id="aueslope" type="range" min="0" max="5" step="0.1" value="1.5"></div>
+<div class="row"><div class="lbl"><span>Roughness</span><output id="rough_v">0.05</output></div><input id="rough" type="range" min="0" max="0.6" step="0.05" value="0.05"></div>
+<div class="row"><div class="lbl"><span>Wellenlaenge</span><output id="wavelength_v">25</output></div><input id="wavelength" type="range" min="10" max="60" step="1" value="25"></div>
 <div class="row"><div class="lbl"><span>SourceTaper</span><output id="sourcetaper_v">60</output></div><input id="sourcetaper" type="range" min="40" max="80" step="5" value="60"></div>
-<h2>Hang</h2>
-<div class="row"><div class="lbl"><span>Uphill-Faktor</span><output id="uphill_v">0.7</output></div><input id="uphill" type="range" min="0.2" max="1.5" step="0.05" value="0.7"></div>
-<div class="row"><div class="lbl"><span>Downhill-Faktor</span><output id="downhill_v">1.4</output></div><input id="downhill" type="range" min="1" max="2.5" step="0.05" value="1.4"></div>
+<div class="row"><div class="lbl"><span>Massstab</span><output id="scale_v">0.5</output></div><input id="scale" type="range" min="0.25" max="1.5" step="0.05" value="0.5"></div>
 <h2>Terrain</h2>
 <div class="row"><div class="lbl"><span>Heightmap PNG/f32</span></div><input type="file" id="terrainfile" accept=".f32,image/*"></div>
 <div class="row"><div class="lbl"><span>Hoehenskala</span><output id="terrainscale_v">80</output></div><input id="terrainscale" type="range" min="0" max="200" step="5" value="80"></div>
 <div class="btns"><button id="autovalley">Auto-Tal</button></div>
 <div id="terrainmsg" class="hint"></div>
-<h2>Schalter</h2>
-<div class="checks">
-<label><input type="checkbox" id="shrink" checked> Kurvatur-Shrink</label>
-<label><input type="checkbox" id="perzone"> Per-Zonen-X</label>
-<label><input type="checkbox" id="curvx" checked> X Kurve</label>
-</div>
+<h2>Hang</h2>
 <div class="row"><div class="lbl"><span>Hang</span><output id="slope_v">0</output></div><input id="slope" type="range" min="-8" max="8" step="0.5" value="0"></div>
 <h2>Aktion</h2>
 <div class="btns">
@@ -119,10 +109,11 @@ button:hover{background:#26333f}
 <button id="png">PNG speichern</button>
 <button id="clear">Clear</button>
 </div>
-<p class="hint">Maus ziehen zeichnet eine neue Linie. Grid schreibt T ins Heightfield; Mesh nur Vergleich. C/F begrenzen Cut/Fill, f ist die breite C2-Falloff-Zone.</p>
+<p class="hint">Maus ziehen zeichnet eine neue Linie. W ist isoton aus dem Talweg, die Aue folgt Querneigung und Talbreite; Cut-first im Kanal, weiche Caps und Quintic-Rampe in der Aue.</p>
 </aside>
 </div>
 <script src="lab.js"></script>
+<script src="river.js"></script>
 <script src="render.js"></script>
 <script src="brush.js"></script>
 </body>

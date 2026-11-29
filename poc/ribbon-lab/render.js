@@ -11,6 +11,16 @@ function dispColor(v, scale) {
   if (v < 0) return [240 - 40 * t, 240 - 210 * t, 240 - 210 * t];
   return [240 - 210 * t, 240 - 70 * t, 240 - 180 * t];
 }
+function profileAt(q, d) {
+  const side = d >= 0 ? 1 : -1;
+  const u = Math.abs(d);
+  const px = q.x + q.nx * d;
+  const py = q.y + q.ny * d;
+  const b = baseAt(px, py);
+  const T = targetAt(u, q, b, px, py, side);
+  const w = lateralW(u, q);
+  return { b, h: b + (T - b) * w, w };
+}
 function drawDisplacement(data) {
   const d = data.delta;
   let maxAbs = 0;
@@ -18,7 +28,7 @@ function drawDisplacement(data) {
     const a = Math.abs(d[i]);
     if (a > maxAbs) maxAbs = a;
   }
-  const scale = Math.max(0.01, maxAbs);
+  const scale = Math.max(0.5, Math.min(4, maxAbs));
   const px4 = img.data;
   for (let i = 0; i < d.length; i++) {
     const c = dispColor(d[i], scale);
@@ -57,7 +67,7 @@ function drawDisplacement(data) {
   ctx.strokeRect(lx, ly, lw, 80);
   ctx.fillStyle = "#e4edf5";
   ctx.font = "12px Segoe UI, sans-serif";
-  ctx.fillText("Displacement Δ [m]", barX, ly + 20);
+  ctx.fillText("Displacement Delta [m]", barX, ly + 20);
   for (let i = 0; i < barW; i++) {
     const t = i / (barW - 1);
     const c = dispColor(-scale + 2 * scale * t, scale);
@@ -80,63 +90,104 @@ function drawDisplacement(data) {
 }
 function drawSection(data) {
   const r = data.rivers[0];
-  if (!r || r.samples.length === 0) return;
-  const q = r.samples[Math.floor(r.samples.length / 2)];
-  const bed = -(S.water + S.tiefe) * S.scale;
-  const aueH = bed + S.bankH * S.scale;
-  const ww = (q.aueEnd - q.bankEnd) * S.influence;
-  const R = Math.max(q.oldWallEnd, q.aueEnd + ww, q.hw) * 1.06;
-  const yMin = Math.min(bed, -0.2) * 1.15;
-  const yMax = 0.18;
-  const W = PX;
-  const H = PX;
-  const m = 70;
-  const xOf = (d) => m + ((d + R) / (2 * R)) * (W - 2 * m);
-  const yOf = (v) => H - m - ((v - yMin) / (yMax - yMin)) * (H - 2 * m);
+  if (!r || r.samples.length < 4) return;
+  const smp = r.samples;
+  const lo = Math.floor(smp.length * 0.15);
+  const hi = Math.max(lo + 1, Math.floor(smp.length * 0.9));
+  let iM = lo;
+  let iP = lo;
+  for (let i = lo; i <= hi; i++) {
+    if (smp[i].vf > smp[iM].vf) iM = i;
+    if (smp[i].vf < smp[iP].vf) iP = i;
+  }
+  if (iP === iM) iP = Math.min(hi, iM + Math.max(2, Math.floor(smp.length * 0.2)));
+  const picks = [smp[iM], smp[iP]];
   ctx.fillStyle = "#12181e";
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(255,255,255,0.18)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(m, yOf(0));
-  ctx.lineTo(W - m, yOf(0));
-  ctx.stroke();
-  ctx.fillStyle = "#8fa2b4";
-  ctx.font = "12px Segoe UI, sans-serif";
-  ctx.fillText("Basis 0", m, yOf(0) - 6);
-  ctx.fillText("d [m]", W / 2 - 15, H - 22);
-  ctx.fillText("H [m]", 18, H / 2);
-  const steps = 260;
-  const drawCurve = (fn, color, width) => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.beginPath();
+  ctx.fillRect(0, 0, PX, PX);
+  const pw = PX / 2;
+  const top = 54;
+  const bot = 46;
+  const sideM = 34;
+  for (let s = 0; s < 2; s++) {
+    const q = picks[s];
+    const R = Math.max(q.aueEnd + q.f, q.bankEnd * 2, 40) * 1.05;
+    const steps = 200;
+    const xs = [];
+    let yMin = q.W - q.depth - 2;
+    let yMax = -Infinity;
     for (let i = 0; i <= steps; i++) {
       const d = -R + (2 * R * i) / steps;
-      const v = fn(Math.abs(d), q);
-      if (i === 0) ctx.moveTo(xOf(d), yOf(v));
-      else ctx.lineTo(xOf(d), yOf(v));
+      const p = profileAt(q, d);
+      xs.push([d, p.b, p.h]);
+      if (p.b < yMin) yMin = p.b;
+      if (p.h < yMin) yMin = p.h;
+      if (p.b > yMax) yMax = p.b;
+      if (p.h > yMax) yMax = p.h;
     }
-    ctx.stroke();
-  };
-  drawCurve((u, s) => oldProfileAt(u, s), "#e0c060", 2);
-  drawCurve((u, s) => (targetAt(u, s, s.base) - s.base) * lateralW(u, s), "#62c8ff", 2.5);
-  const marks = [["Bett", q.hw], ["Bank", q.bankEnd], ["Aue alt", q.oldAueEnd], ["Aue neu", q.aueEnd], ["Wall alt", q.oldWallEnd], ["Wall neu", q.aueEnd + ww]];
-  ctx.font = "11px Segoe UI, sans-serif";
-  for (let i = 0; i < marks.length; i++) {
-    const x = xOf(marks[i][1]);
-    ctx.strokeStyle = "rgba(255,255,255,0.2)";
+    yMin -= 0.4;
+    yMax += 0.4;
+    const x0 = s * pw;
+    const xOf = (d) => x0 + sideM + ((d + R) / (2 * R)) * (pw - 2 * sideM);
+    const yOf = (v) => PX - bot - ((v - yMin) / (yMax - yMin)) * (PX - bot - top);
+    ctx.fillStyle = s ? "#141b22" : "#12181e";
+    ctx.fillRect(x0, 0, pw, PX);
+    ctx.strokeStyle = "rgba(255,255,255,0.05)";
+    ctx.strokeRect(x0 + 1, 1, pw - 2, PX - 2);
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x, m);
-    ctx.lineTo(x, H - m);
+    ctx.moveTo(x0 + sideM, yOf(q.W));
+    ctx.lineTo(x0 + pw - sideM, yOf(q.W));
     ctx.stroke();
-    ctx.fillStyle = i % 2 ? "#9fb2c3" : "#c9d8e6";
-    ctx.fillText(marks[i][0], x + 3, m + 14 + (i % 3) * 13);
+    ctx.fillStyle = "#7fc4e8";
+    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.fillText("W " + q.W.toFixed(1) + " m", x0 + sideM + 4, yOf(q.W) - 5);
+    const curve = (key, color, width) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const p = xs[i];
+        if (i) ctx.lineTo(xOf(p[0]), yOf(p[1 + key]));
+        else ctx.moveTo(xOf(p[0]), yOf(p[1 + key]));
+      }
+      ctx.stroke();
+    };
+    curve(0, "#8b97a3", 1.5);
+    curve(1, "#62c8ff", 2.4);
+    const vf = q.vf;
+    const kind = vf >= 0.5 ? "Gebirge" : "Ebene";
+    ctx.fillStyle = "#e4edf5";
+    ctx.font = "12px Segoe UI, sans-serif";
+    ctx.fillText(kind + "  s=" + q.s.toFixed(0) + " m  vf=" + vf.toFixed(2), x0 + sideM, 22);
+    ctx.fillStyle = "#9fb2c3";
+    ctx.fillText("a=" + q.a.toFixed(1) + " m  bank=" + q.bank.toFixed(1) + "  f=" + q.f.toFixed(0) + " m  Cmax=" + q.CmaxAue.toFixed(2), x0 + sideM, 38);
+    const marks = [["Bank", q.bankEnd], ["Aue", q.aueEnd]];
+    for (let i = 0; i < marks.length; i++) {
+      for (let sgn = -1; sgn <= 1; sgn += 2) {
+        const x = xOf(marks[i][1] * sgn);
+        ctx.strokeStyle = "rgba(255,255,255,0.16)";
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, PX - bot);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#9fb2c3";
+      ctx.font = "10px Segoe UI, sans-serif";
+      ctx.fillText(marks[i][0], xOf(marks[i][1]) + 3, PX - bot + 14);
+    }
+    ctx.fillStyle = "#8b97a3";
+    ctx.font = "10px Segoe UI, sans-serif";
+    ctx.fillText("Basis", x0 + sideM, PX - 16);
+    ctx.fillStyle = "#62c8ff";
+    ctx.fillText("h = Basis + Delta", x0 + sideM + 42, PX - 16);
   }
-  ctx.fillStyle = "#e0c060";
-  ctx.fillText("alt: harte Zonen", m + 10, m + 18);
-  ctx.fillStyle = "#62c8ff";
-  ctx.fillText("neu: ein U (Quintic)", m + 10, m + 36);
+  ctx.strokeStyle = "rgba(255,255,255,0.22)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pw, 0);
+  ctx.lineTo(pw, PX);
+  ctx.stroke();
 }
 function drawMesh(data) {
   ctx.save();
@@ -146,16 +197,17 @@ function drawMesh(data) {
   for (let r = 0; r < data.rivers.length; r++) {
     const smp = data.rivers[r].samples;
     const step = 4;
+    const off = (q) => [-q.wallEnd, -q.aueEnd, -q.bankEnd, 0, q.bankEnd, q.aueEnd, q.wallEnd];
     for (let i = 0; i + step < smp.length; i += step) {
       const q0 = smp[i];
       const q1 = smp[i + step];
-      const us0 = [-q0.oldWallEnd, -q0.oldAueEnd, -q0.bankEnd, 0, q0.bankEnd, q0.oldAueEnd, q0.oldWallEnd];
-      const us1 = [-q1.oldWallEnd, -q1.oldAueEnd, -q1.bankEnd, 0, q1.bankEnd, q1.oldAueEnd, q1.oldWallEnd];
+      const us0 = off(q0);
+      const us1 = off(q1);
       for (let j = 0; j < us0.length - 1; j++) {
-        const a = [q0.x + q0.nx * us0[j], q0.y + q0.ny * us0[j], q0.base + oldProfileAt(Math.abs(us0[j]), q0)];
-        const b = [q0.x + q0.nx * us0[j + 1], q0.y + q0.ny * us0[j + 1], q0.base + oldProfileAt(Math.abs(us0[j + 1]), q0)];
-        const c = [q1.x + q1.nx * us1[j], q1.y + q1.ny * us1[j], q1.base + oldProfileAt(Math.abs(us1[j]), q1)];
-        const d2 = [q1.x + q1.nx * us1[j + 1], q1.y + q1.ny * us1[j + 1], q1.base + oldProfileAt(Math.abs(us1[j + 1]), q1)];
+        const a = [q0.x + q0.nx * us0[j], q0.y + q0.ny * us0[j], profileAt(q0, us0[j]).h];
+        const b = [q0.x + q0.nx * us0[j + 1], q0.y + q0.ny * us0[j + 1], profileAt(q0, us0[j + 1]).h];
+        const c = [q1.x + q1.nx * us1[j], q1.y + q1.ny * us1[j], profileAt(q1, us1[j]).h];
+        const d2 = [q1.x + q1.nx * us1[j + 1], q1.y + q1.ny * us1[j + 1], profileAt(q1, us1[j + 1]).h];
         ctx.beginPath();
         ctx.moveTo(a[0] * K, a[1] * K);
         ctx.lineTo(b[0] * K, b[1] * K);
@@ -166,10 +218,10 @@ function drawMesh(data) {
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.moveTo((q0.x - q0.nx * q0.oldWallEnd) * K, (q0.y - q0.ny * q0.oldWallEnd) * K);
-      ctx.lineTo((q1.x - q1.nx * q1.oldWallEnd) * K, (q1.y - q1.ny * q1.oldWallEnd) * K);
-      ctx.moveTo((q0.x + q0.nx * q0.oldWallEnd) * K, (q0.y + q0.ny * q0.oldWallEnd) * K);
-      ctx.lineTo((q1.x + q1.nx * q1.oldWallEnd) * K, (q1.y + q1.ny * q1.oldWallEnd) * K);
+      ctx.moveTo((q0.x - q0.nx * q0.wallEnd) * K, (q0.y - q0.ny * q0.wallEnd) * K);
+      ctx.lineTo((q1.x - q1.nx * q1.wallEnd) * K, (q1.y - q1.ny * q1.wallEnd) * K);
+      ctx.moveTo((q0.x + q0.nx * q0.wallEnd) * K, (q0.y + q0.ny * q0.wallEnd) * K);
+      ctx.lineTo((q1.x + q1.nx * q1.wallEnd) * K, (q1.y + q1.ny * q1.wallEnd) * K);
       ctx.stroke();
     }
   }
@@ -184,7 +236,7 @@ function drawScalar(data) {
   const scale = Math.max(1e-6, maxv);
   const px4 = img.data;
   for (let i = 0; i < arr.length; i++) {
-    let v = S.view === "weight" ? Math.max(0, Math.min(1, arr[i])) : arr[i] / scale;
+    const v = S.view === "weight" ? Math.max(0, Math.min(1, arr[i])) : arr[i] / scale;
     const g = Math.round(255 * Math.max(0, Math.min(1, v)));
     const o = i * 4;
     px4[o] = g;
@@ -326,17 +378,18 @@ function drawOverlay(rivers, data) {
   for (let r = 0; r < rivers.length; r++) {
     const smp = rivers[r].samples;
     for (let side = -1; side <= 1; side += 2) {
-      ctx.beginPath();
-      for (let i = 0; i < smp.length; i++) {
-        const q = smp[i];
-        const af = side > 0 ? q.asP : q.asN;
-        const we = q.bankEnd + (q.wallEnd - q.bankEnd) * af;
-        const sx = (q.x + q.nx * we * side) * K;
-        const sy = (q.y + q.ny * we * side) * K;
-        if (i) ctx.lineTo(sx, sy);
-        else ctx.moveTo(sx, sy);
+      for (let edge = 0; edge < 2; edge++) {
+        ctx.beginPath();
+        for (let i = 0; i < smp.length; i++) {
+          const q = smp[i];
+          const we = edge ? q.wallEnd : q.aueEnd;
+          const sx = (q.x + q.nx * we * side) * K;
+          const sy = (q.y + q.ny * we * side) * K;
+          if (i) ctx.lineTo(sx, sy);
+          else ctx.moveTo(sx, sy);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
     }
   }
   const cols = ["#ff4b4b", "#ffd23f", "#111111"];
@@ -366,18 +419,18 @@ function render() {
       " (Kanal " + top.size.toFixed(1) + (next ? cmp + next.size.toFixed(1) : "") + " m" +
       (data.prio.equal ? ", Gleichstand " + data.prio.reason : "") + ")";
   }
-  const aueW = S.aue * S.aueFactor * S.scale;
+  const st = data.stats;
   $("dominance").textContent = dom +
-    " - maxCut " + data.maxCut.toFixed(2) + " / maxFill " + data.maxFill.toFixed(2) +
-    " - f " + (aueW * S.influence).toFixed(1) + " m - edge " + data.edgeD.toFixed(2) +
-    " - C " + S.cMax + " / F " + S.fMax +
-    " - beide " + (data.bothShare * 100).toFixed(1) + "% - filled " +
-    (data.filledShare * 100).toFixed(1) + "% - " + S.render +
-    (TERRAIN.active ? " - terrain" : "");
+    " - W " + st.W.toFixed(2) + " m - a " + st.a.toFixed(1) + " m - vf " + st.vf.toFixed(2) +
+    " - f " + st.f.toFixed(1) + " m - CmaxAue " + st.cmax.toFixed(2) +
+    " - Bettfehler " + st.bedErr.toFixed(3) + " m - AueCut " + data.aueCut.toFixed(2) +
+    " / maxFill " + data.maxFill.toFixed(2) +
+    " - a(Ge/Be) " + st.aM.toFixed(0) + "/" + st.aP.toFixed(0) + " m" +
+    " - vf " + st.vfM.toFixed(2) + "/" + st.vfP.toFixed(2);
   $("metrics").textContent = tstr +
-    " - Delta min " + data.minD.toFixed(2) +
-    " m / max " + data.maxD.toFixed(2) +
-    " m - maxGrad " + data.grad.toFixed(3) +
-    " m/m - maxKnick " + data.knick.toFixed(3) +
-    " m - Grid " + GRID + "x" + GRID + " - " + S.view;
+    " - maxCut " + data.maxCut.toFixed(2) + " m - maxFill " + data.maxFill.toFixed(2) +
+    " m - maxGrad " + data.grad.toFixed(3) + " m/m - maxKnick " + data.knick.toFixed(3) +
+    " m - Rand " + data.edgeD.toFixed(3) + " m - hash " + data.stats.hash +
+    " - Grid " + GRID + "x" + GRID + " - " + S.view;
+  document.title = $("metrics").textContent;
 }

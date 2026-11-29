@@ -5,8 +5,6 @@ const CELL = WORLD / GRID;
 const PX = 768;
 const STEP = 2;
 const K = PX / WORLD;
-const DEPTH = 1.2;
-const BANK_H = 0.5;
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const PRESETS = {
@@ -19,19 +17,18 @@ const PRESETS = {
   confluence_equal: [[[-80, 140], [180, 300], [420, 470], [650, 620], [1080, 760]], [[820, 140], [770, 280], [720, 420], [680, 520], [650, 590], [640, 612]]],
   slope: [[430, -40], [450, 240], [470, 520], [500, 780], [520, 1070]],
   terrain: [[120, 780], [260, 660], [420, 570], [600, 520], [760, 430], [920, 320]],
+  adaptive: [[110, 300], [280, 360], [440, 440], [610, 520], [790, 560], [980, 610]],
   parallel: [[[360, -40], [360, 560], [360, 1070]], [[505, -40], [505, 560], [505, 1070]]]
 };
 const TERRAIN = { active: false, grid: null, scale: 80, raw: false };
 const S = {
   polylines: [], view: "delta", kernel: "cos",
-  xa: 20, xc: 8, cw: 8, bank: 10, aue: 45, wall: 18,
-  margin: 5, water: 0.8, tiefe: DEPTH, bankH: BANK_H, aueSlope: 1.5,
-  slope: 0, shrink: true, perZone: false, centerline: false,
-  debug: false, sizeB: 1, roughness: 0.2, wavelength: 25,
-  curvX: true, falloff: 1, baseShade: true,
-  sourceTaper: 60, asym: false, uphill: 0.7, downhill: 1.4, scale: 0.5,
-  aueFactor: 1.75, sMax: 0.25, influence: 1,
-  cMax: 3, fMax: 0.5, aueOffset: 0.2, render: "grid", shot: false
+  xa: 20, xc: 8, cw: 8, aueOffset: 0.2, aueSlope: 1.5,
+  roughness: 0.05, wavelength: 25, sourceTaper: 60, scale: 0.5,
+  a0: 120, lam: 10, T0: 90, wmin: 0.35, wmax: 1.6,
+  freeboard: 0.4, minDrop: 0.0015, vfRise: 3, vfBreak: 0.35,
+  perZone: false, centerline: false, debug: false, sizeB: 1,
+  curvX: true, baseShade: true, render: "grid", shot: false
 };
 function hash2(x, y) {
   let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + 1442695041;
@@ -87,227 +84,6 @@ function kernelAt(t) {
   if (t <= -1 || t >= 1) return 0;
   if (S.kernel === "gauss") return Math.exp(-3.5 * t * t);
   return 0.5 * (1 + Math.cos(Math.PI * t));
-}
-function mixS(a, b, t) {
-  if (t < 0) t = 0;
-  if (t > 1) t = 1;
-  t = t * t * (3 - 2 * t);
-  return a + (b - a) * t;
-}
-function smoother5(t) {
-  if (t < 0) t = 0;
-  if (t > 1) t = 1;
-  return t * t * t * (t * (t * 6 - 15) + 10);
-}
-function oldProfileAt(u, q) {
-  const water = -S.water * S.scale;
-  const bed = water - S.tiefe * S.scale;
-  const bankOuter = Math.min(0, bed + S.bankH);
-  const aue = Math.min(0, bankOuter + S.aueSlope / 100 * S.aue * S.scale);
-  let v;
-  if (u <= q.hw) v = bed;
-  else if (u <= q.bankEnd) v = mixS(bed, bankOuter, (u - q.hw) / Math.max(1e-6, q.bankEnd - q.hw));
-  else if (u <= q.oldAueEnd) v = mixS(bankOuter, aue, (u - q.bankEnd) / Math.max(1e-6, q.oldAueEnd - q.bankEnd));
-  else v = mixS(aue, 0, (u - q.oldAueEnd) / Math.max(1e-6, q.oldWallEnd - q.oldAueEnd));
-  return v > 0 ? 0 : v;
-}
-function targetAt(u, q, b) {
-  const W = q.base - S.water * S.scale;
-  if (u <= q.bankEnd) {
-    let dep = S.tiefe * S.scale * q.srcFade;
-    if (u > q.hw) dep *= 1 - smoother5((u - q.hw) / Math.max(1e-6, q.bankEnd - q.hw));
-    return Math.max(b - S.cMax, Math.min(b, W - dep));
-  }
-  if (u <= q.aueEnd) {
-    const Ta = W + S.aueOffset - S.aueSlope / 100 * (u - q.bankEnd);
-    return Math.max(b - S.cMax, Math.min(b + S.fMax, Ta));
-  }
-  const Te = W + S.aueOffset - S.aueSlope / 100 * (q.aueEnd - q.bankEnd);
-  return Math.max(b - S.cMax, Math.min(b + S.fMax, Te));
-}
-function lateralW(u, q) {
-  if (u <= q.aueEnd) return 1;
-  const f = (q.aueEnd - q.bankEnd) * S.influence;
-  if (u >= q.aueEnd + f) return 0;
-  return 1 - smoother5((u - q.aueEnd) / Math.max(1e-6, f));
-}
-function openTargetAt(u, q, b) {
-  if (u <= q.hw) return targetAt(u, q, b);
-  const W = q.base - S.water * S.scale;
-  const Ta = Math.max(b - S.cMax, Math.min(b + S.fMax, W + S.aueOffset));
-  if (u <= q.aueEnd) return Ta;
-  return targetAt(u, q, b);
-}
-function catmull(pts, sub) {
-  if (pts.length < 3) return pts.map((p) => p.slice());
-  const p = [pts[0], ...pts, pts[pts.length - 1]];
-  const out = [];
-  for (let i = 0; i + 3 < p.length; i++) {
-    const a = p[i];
-    const b = p[i + 1];
-    const c = p[i + 2];
-    const d = p[i + 3];
-    for (let j = 0; j < sub; j++) {
-      const t = j / sub;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      out.push([
-        0.5 * (2 * b[0] + (-a[0] + c[0]) * t + (2 * a[0] - 5 * b[0] + 4 * c[0] - d[0]) * t2 + (-a[0] + 3 * b[0] - 3 * c[0] + d[0]) * t3),
-        0.5 * (2 * b[1] + (-a[1] + c[1]) * t + (2 * a[1] - 5 * b[1] + 4 * c[1] - d[1]) * t2 + (-a[1] + 3 * b[1] - 3 * c[1] + d[1]) * t3)
-      ]);
-    }
-  }
-  out.push(pts[pts.length - 1].slice());
-  return out;
-}
-function resample(poly, step) {
-  const cs = [0];
-  for (let i = 1; i < poly.length; i++) {
-    cs.push(cs[i - 1] + Math.hypot(poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1]));
-  }
-  const L = cs[cs.length - 1];
-  const count = Math.max(1, Math.floor(L / step));
-  const out = [];
-  let seg = 0;
-  for (let k = 0; k <= count; k++) {
-    const target = Math.min(L, k * step);
-    while (seg < poly.length - 2 && cs[seg + 1] < target) seg++;
-    const d = cs[seg + 1] - cs[seg];
-    const t = d > 1e-9 ? (target - cs[seg]) / d : 0;
-    out.push({
-      x: poly[seg][0] + (poly[seg + 1][0] - poly[seg][0]) * t,
-      y: poly[seg][1] + (poly[seg + 1][1] - poly[seg][1]) * t,
-      s: target
-    });
-  }
-  return out;
-}
-function finalize(samples) {
-  const n = samples.length;
-  for (let i = 0; i < n; i++) {
-    const a = samples[Math.max(0, i - 1)];
-    const b = samples[Math.min(n - 1, i + 1)];
-    const tx = b.x - a.x;
-    const ty = b.y - a.y;
-    const l = Math.hypot(tx, ty) || 1;
-    const q = samples[i];
-    q.tx = tx / l;
-    q.ty = ty / l;
-    q.nx = -q.ty;
-    q.ny = q.tx;
-    q.ang = Math.atan2(ty, tx);
-  }
-  const w = 8;
-  for (let i = 0; i < n; i++) {
-    const a = samples[Math.max(0, i - w)];
-    const b = samples[Math.min(n - 1, i + w)];
-    let da = b.ang - a.ang;
-    while (da > Math.PI) da -= 2 * Math.PI;
-    while (da < -Math.PI) da += 2 * Math.PI;
-    const ds = Math.max(1e-6, b.s - a.s);
-    const curv = Math.abs(da) / ds;
-    samples[i].R = curv > 1e-6 ? 1 / curv : 1e9;
-  }
-  return samples;
-}
-function smoothArr(a) {
-  const n = a.length;
-  const b = new Float32Array(n);
-  const w = [1, 3, 6, 8, 6, 3, 1];
-  for (let i = 0; i < n; i++) {
-    let s = 0;
-    let t = 0;
-    for (let d = -3; d <= 3; d++) {
-      const j = Math.max(0, Math.min(n - 1, i + d));
-      s += a[j] * w[d + 3];
-      t += w[d + 3];
-    }
-    b[i] = s / t;
-  }
-  return b;
-}
-function buildRiver(control, scale) {
-  const samples = finalize(resample(catmull(control, 10), STEP));
-  const hw0 = S.cw * scale * S.scale / 2;
-  const wide = (S.bank + S.aue + S.wall) * S.scale;
-  const ks = new Float32Array(samples.length);
-  const js = new Float32Array(samples.length);
-  for (let i = 0; i < samples.length; i++) {
-    const q = samples[i];
-    let k = 1;
-    if (S.shrink && q.R < 1e8) {
-      const weff = Math.min(hw0 + wide, Math.max(hw0 + 0.5, q.R - S.margin));
-      k = (weff - hw0) / Math.max(1e-6, wide);
-    }
-    ks[i] = k;
-    js[i] = 1 + (vnoise(q.s / 90 + 3.1, 31.7) - 0.5) * 0.14;
-  }
-  const sk = smoothArr(ks);
-  const sj = smoothArr(js);
-  let maxW = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const q = samples[i];
-    const k = sk[i];
-    const jf = sj[i];
-    const st = Math.min(1, q.s / Math.max(1, S.sourceTaper));
-    const sf = st * st * st * (st * (st * 6 - 15) + 10);
-    q.srcFade = sf;
-    q.hw = hw0 * sf;
-    q.bankEnd = q.hw + S.bank * S.scale * k * sf;
-    q.oldAueEnd = q.bankEnd + S.aue * S.scale * k * sf;
-    q.oldWallEnd = q.oldAueEnd + S.wall * S.scale * k * jf * sf;
-    q.aueEnd = q.bankEnd + S.aue * S.aueFactor * S.scale * k * sf;
-    const aw = q.aueEnd - q.bankEnd;
-    q.wallEnd = q.aueEnd + aw * S.influence;
-    q.base = baseAt(q.x, q.y);
-    let asP = 1;
-    let asN = 1;
-    if (S.asym) {
-      const gx = (baseAt(q.x + 4, q.y) - baseAt(q.x - 4, q.y)) / 8;
-      const gy = (baseAt(q.x, q.y + 4) - baseAt(q.x, q.y - 4)) / 8;
-      const dn = gx * q.nx + gy * q.ny;
-      if (Math.abs(dn) > 1e-9) {
-        asP = dn > 0 ? S.uphill : S.downhill;
-        asN = dn > 0 ? S.downhill : S.uphill;
-      }
-    }
-    q.asP = asP;
-    q.asN = asN;
-    q.fillEnd = q.wallEnd + 30;
-    q.oldFillEnd = q.oldWallEnd + (q.oldAueEnd - q.bankEnd) * S.falloff;
-    q.openAmt = 0;
-    q.openSide = 0;
-    q.endFade = 1;
-    const fmax = q.bankEnd + (q.fillEnd - q.bankEnd) * Math.max(asP, asN);
-    if (fmax > maxW) maxW = fmax;
-  }
-  const stride = 1;
-  const near = new Int32Array(GRID * GRID).fill(-1);
-  const d2 = new Float32Array(GRID * GRID).fill(Infinity);
-  const radius = maxW + stride * STEP + CELL;
-  const r2 = radius * radius;
-  for (let i = 0; i < samples.length; i += stride) {
-    const q = samples[i];
-    const x0 = Math.max(0, Math.floor((q.x - radius) / CELL - 0.5));
-    const x1 = Math.min(GRID - 1, Math.ceil((q.x + radius) / CELL - 0.5));
-    const y0 = Math.max(0, Math.floor((q.y - radius) / CELL - 0.5));
-    const y1 = Math.min(GRID - 1, Math.ceil((q.y + radius) / CELL - 0.5));
-    for (let gy = y0; gy <= y1; gy++) {
-      const py = (gy + 0.5) * CELL;
-      const dy = py - q.y;
-      const row = gy * GRID;
-      for (let gx = x0; gx <= x1; gx++) {
-        const px = (gx + 0.5) * CELL;
-        const dx = px - q.x;
-        const dd = dx * dx + dy * dy;
-        if (dd <= r2 && dd < d2[row + gx]) {
-          d2[row + gx] = dd;
-          near[row + gx] = i;
-        }
-      }
-    }
-  }
-  return { samples, near, d2, stride, maxW };
 }
 function riverPriority(rivers) {
   const order = [];
@@ -431,42 +207,41 @@ function confluenceSetup(rivers) {
   trib.samples = trib.samples.slice(0, ci + 1);
   trib.cut = ci;
   const tEnd = trib.samples[ci];
-  const fadeLen = 8;
-  for (let i = ci; i >= 0; i--) {
-    const d = tEnd.s - trib.samples[i].s;
-    if (d > fadeLen) break;
-    const t = Math.min(1, d / fadeLen);
-    trib.samples[i].endFade = t * t * t * (t * (t * 6 - 15) + 10);
-  }
-  const off = baseAt(md.x, md.y) - baseAt(tEnd.x, tEnd.y);
-  for (let i = Math.max(0, ci - 5); i <= ci; i++) {
-    const q = trib.samples[i];
-    q.base += off * (1 - q.endFade);
-  }
-  trib.endJ = { x: tEnd.x, y: tEnd.y, tx: tEnd.tx, ty: tEnd.ty };
   for (let idx = 0; idx < trib.near.length; idx++) {
     if (trib.near[idx] > ci) trib.near[idx] = ci;
+  }
+  const level = Math.min(md.W, tEnd.W);
+  const L = Math.max(12, 3 * tEnd.bank);
+  const fd = 24;
+  for (let i = ci; i >= 0; i--) {
+    const q = trib.samples[i];
+    const d = tEnd.s - q.s;
+    if (d > fd) break;
+    q.W = mixN(q.W, level, smoother5(1 - d / fd));
+  }
+  for (let i = 0; i < main.samples.length; i++) {
+    const q = main.samples[i];
+    const ds = q.s - md.s;
+    if (ds <= -L / 2 || ds >= L / 2) continue;
+    const e = 0.5 * (1 + Math.cos(2 * Math.PI * ds / L));
+    q.W = mixN(q.W, level, e);
+    q.openAmt = e;
+    q.openSide = 0;
   }
   const up = trib.samples[Math.max(0, ci - 1)];
   let side = Math.sign((up.x - tEnd.x) * -md.ty + (up.y - tEnd.y) * md.tx);
   if (!side) side = 1;
-  const L = 2.5 * S.bank * S.scale;
   for (let i = 0; i < main.samples.length; i++) {
     const q = main.samples[i];
-    const ds = q.s - md.s;
-    if (ds > -L / 2 && ds < L / 2) {
-      q.openAmt = 0.5 * (1 + Math.cos(2 * Math.PI * ds / L));
-      q.openSide = side;
-    }
+    if (q.openAmt > 0) q.openSide = side;
   }
+  trib.endJ = { x: tEnd.x, y: tEnd.y, tx: tEnd.tx, ty: tEnd.ty };
   main.arms = { mainUp: md.s, mainDown: main.samples[main.samples.length - 1].s - md.s, tribUp: tEnd.s, tribDown: 0, side, L, reason };
 }
 function computeGrid() {
   const rivers = S.polylines.map((control, i) => buildRiver(control, i === 0 ? 1 : i === 1 ? S.sizeB : 1));
   confluenceSetup(rivers);
   const prio = riverPriority(rivers);
-  const rank = new Int32Array(rivers.length);
-  for (let k = 0; k < prio.order.length; k++) rank[prio.order[k].i] = k;
   const delta = new Float32Array(GRID * GRID);
   const hgt = new Float32Array(GRID * GRID);
   const zone = new Uint8Array(GRID * GRID);
@@ -479,6 +254,7 @@ function computeGrid() {
   const cZone = new Int32Array(Math.max(1, rivers.length));
   let bothCells = 0;
   let filled = 0;
+  let cutAue = 0;
   const maxX = (S.perZone ? Math.max(S.xa, S.xc) : S.xa) * (S.curvX ? 1.5 : 1);
   const half = Math.ceil(maxX / STEP) + 1;
   let minD = 0;
@@ -498,6 +274,7 @@ function computeGrid() {
       let totalK = 0;
       let zBest = 255;
       let zW = 0;
+      let pureAue = true;
       for (let r = 0; r < rivers.length; r++) {
         const R = rivers[r];
         if (R.cut >= 0) {
@@ -536,9 +313,8 @@ function computeGrid() {
           const q = smp[i];
           const ds = q.s - s0;
           const n = (px - q.x) * q.nx + (py - q.y) * q.ny;
-          const u0 = Math.abs(n);
-          const af = S.asym ? (n >= 0 ? q.asP : q.asN) : 1;
-          const u = u0 <= q.bankEnd ? u0 : q.bankEnd + (u0 - q.bankEnd) / af;
+          const u = Math.abs(n);
+          const side = n >= 0 ? 1 : -1;
           const lw = lateralW(u, q);
           if (lw <= 0) continue;
           const z = u <= q.hw ? 0 : u <= q.bankEnd ? 1 : u <= q.aueEnd ? 2 : 3;
@@ -553,8 +329,9 @@ function computeGrid() {
           const k = kernelAt(ds / X);
           if (k <= 0) continue;
           const oa = q.openAmt > 0 && n * q.openSide > 0 ? q.openAmt : 0;
-          const T = targetAt(u, q, b);
+          const T = targetAt(u, q, b, px, py, side);
           const TT = oa > 0 ? T * (1 - oa) + openTargetAt(u, q, b) * oa : T;
+          if (!(u > q.bankEnd && u <= q.aueEnd)) pureAue = false;
           const kwl = k * lw;
           wr += k;
           tr += k * TT;
@@ -596,7 +373,8 @@ function computeGrid() {
       weight[idx] = Math.max(0, Math.min(1, w));
       if (d < minD) minD = d;
       if (d > maxD) maxD = d;
-      if (w > 0 && w < 0.02) {
+      if (nc > 0 && pureAue && zBest === 2 && -d > cutAue) cutAue = -d;
+      if (w > 0 && w < 0.002) {
         const a = Math.abs(d);
         if (a > edgeD) edgeD = a;
       }
@@ -631,12 +409,44 @@ function computeGrid() {
       }
     }
   }
+  let bedErr = 0;
+  for (const R of rivers) {
+    for (const q of R.samples) {
+      const err = q.W - q.depth - q.base;
+      if (err > bedErr) bedErr = err;
+    }
+  }
+  const r0 = rivers[0];
+  let mid = null;
+  let mtn = null;
+  let plain = null;
+  if (r0 && r0.samples.length) {
+    const lo = Math.floor(r0.samples.length * 0.2);
+    const hi = Math.max(lo + 1, Math.floor(r0.samples.length * 0.85));
+    mid = r0.samples[Math.floor(r0.samples.length / 2)];
+    mtn = r0.samples[lo];
+    plain = r0.samples[lo];
+    for (let i = lo; i <= hi; i++) {
+      const q = r0.samples[i];
+      if (q.vf > mtn.vf) mtn = q;
+      if (q.vf < plain.vf) plain = q;
+    }
+  }
+  let hsh = 2166136261;
+  for (let i = 0; i < delta.length; i++) {
+    const v = Math.round(delta[i] * 1e4);
+    hsh = Math.imul(hsh ^ (v & 0xff), 16777619);
+    hsh = Math.imul(hsh ^ ((v >> 8) & 0xff), 16777619);
+  }
+  const hash = (hsh >>> 0).toString(16);
+  const stats = mid ? {
+    W: mid.W, a: mid.a, vf: mid.vf, f: mid.f, cmax: mid.CmaxAue, depth: mid.depth,
+    aM: mtn.a, vfM: mtn.vf, aP: plain.a, vfP: plain.vf, bedErr, hash
+  } : { W: 0, a: 0, vf: 0, f: 0, cmax: 0, depth: 0, aM: 0, vfM: 0, aP: 0, vfP: 0, bedErr, hash };
   return {
     rivers, delta, hgt, zone, weight, gmag, lap,
-    minD, maxD, maxCut: -minD, maxFill: maxD, edgeD,
-    grad, knick, prio,
+    minD, maxD, maxCut: -minD, maxFill: maxD, aueCut: cutAue, edgeD,
+    grad, knick, prio, stats,
     bothShare: bothCells / (GRID * GRID), filledShare: filled / (GRID * GRID)
   };
 }
-
-
