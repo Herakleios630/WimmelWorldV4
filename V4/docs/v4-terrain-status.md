@@ -162,3 +162,31 @@ Offen / als Nächstes:
   dokumentiert.
 - Kreuzungen der vollen Mäandergeometrie sind noch nicht separat geprüft (N2
   prüft nur Chords).
+
+## R1/R2/R3: RiverNet vollstaendig, Skalen getrennt, echte Groessen (2026-11-29)
+
+- R1/R2: Die globale Aue-Overlap-Bereinigung ist standardmaessig aus
+  (`pruneAueOverlaps: false`). `river/profile.js` behaelt `aueOverlapScan` als
+  Export; `edges`, `profileHash` und alle Metriken laufen ueber die volle
+  N2/N3-Kante (Seed 7, 512/1024: 14.995/14.958 retained, removed 0,
+  overlapPairsBefore 0). Die Bereinigung sitzt lokal im 1-m-AOI
+  (`pruneAueOverlapsLocal`) und skaliert nur die Aue (`floodplainWidth`)
+  ueberlappender, nachrangiger Kanten; Wasser, Bank und Tiefe bleiben
+  unveraendert. `verify_n4` hat kein globales Aue-Gate mehr, `verify_detail`
+  prueft `aueOverlapScan == 0` auf 1 m (gemessen 0, minClearance 1,0 m).
+- R3: `floodplainFactorMin/Max = 5/10`, `width = floodplainWidth/factor`,
+  Aue damit 69-207 m = 5-10x Wasser (aueTotal/waterWidth Median 7,76, P10/P90 6,76/8,35); Wassertiefe 0,2-1 / 1-2 / 2-4 m
+  (Bach/klein/mittel). Gemessen Seed 7: width 8,14-39,77 m (512) /
+  8,15-40,23 m (1024), depth 0,87-3,75/0,87-3,83 m, floodplain 70-207 m,
+  Pearson slope/width -0,807/-0,804. `maxDeltaMeters` (Carve Cut)
+  45,92/41,71 m liegt an seltenen Gorge-Kanten; der Normalfall bleibt bei
+  2-4 m.
+- Hauptbild: `verify_render` baut alle 14.995 Fluesse (waterPixels 45.456 bei
+  512), keine trockenen RiverNet-Taeler. Die Aue wird nur im 1-m-Detail
+  aufgeloest; im 69-m-Bild ist sie 1-3 px. Der N4-Ribbon bleibt aktiv; im
+  69-m-Hauptbild gibt es keine Streifen-Gate-Aenderung.
+- Abweichungen: `verify_n4` braucht mit allen Kanten 35,3 s (Carve von
+  14.995/14.958 Ribbons; 512 Carve 3,6 s, 1024 3,9 s) und meldet
+  `quick-check under 30s` als carve-bedingten Fail. `verify_detail` meldet
+  weiterhin `CARVE_FAIL 2` (Aue-/Bank-Ordnung Richtung 0, downstream) sowie
+  eine window-bedingte Height-Differenz von 1,7e-6 m (Toleranz jetzt 1e-5).

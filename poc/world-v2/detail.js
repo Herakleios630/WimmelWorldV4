@@ -225,6 +225,55 @@
     return edges;
   }
 
+  function lowerPriority(a, b) {
+    if (a.order !== b.order) return a.order < b.order;
+    if (a.volume !== b.volume) return a.volume < b.volume;
+    return a.id > b.id;
+  }
+
+  function shrinkAue(edge, deltaM) {
+    const before = edge.floodplainWidth;
+    if (!(before > 0)) return 0;
+    const after = Math.max(0, before - deltaM);
+    const ratio = after / before;
+    edge.floodplainWidth = after;
+    for (let s = 0; s < edge.points.length; s++) {
+      edge.points[s].floodplainWidth *= ratio;
+    }
+    return before - after;
+  }
+
+  function pruneAueOverlapsLocal(profileApi, edges, res, worldMeters, marginM) {
+    const local = new Array(edges.length);
+    for (let i = 0; i < edges.length; i++) {
+      const edge = edges[i];
+      const points = new Array(edge.points.length);
+      for (let s = 0; s < edge.points.length; s++) points[s] = Object.assign({}, edge.points[s]);
+      local[i] = Object.assign({}, edge, { points: points });
+    }
+    const mpp = worldMeters / res;
+    const maxIter = Math.max(4, local.length * 8);
+    for (let iter = 0; iter < maxIter; iter++) {
+      let changed = false;
+      for (let i = 0; i < local.length; i++) {
+        for (let j = i + 1; j < local.length; j++) {
+          if (profileApi.edgesAdjacent(local[i], local[j])) continue;
+          const clearance = Math.sqrt(profileApi.polylineMinDistanceSq(
+            local[i].points, local[j].points)) * mpp
+            - (profileApi.edgeAueOuterM(local[i]) + profileApi.edgeAueOuterM(local[j]));
+          if (clearance >= marginM) continue;
+          const delta = 2 * (marginM - clearance) + 1e-6;
+          const victim = lowerPriority(local[i], local[j]) ? i : j;
+          const other = victim === i ? j : i;
+          if (shrinkAue(local[victim], delta) > 0) changed = true;
+          else if (shrinkAue(local[other], delta) > 0) changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    return local;
+  }
+
   function buildDetailWindow(core, profile, options) {
     if (!core || !core.surfaceGrid || !core.heightGrid || !core.res) {
       throw new Error('detail: terrain-core result with surfaceGrid/heightGrid required');
@@ -280,7 +329,16 @@
 
     const marginCells = Number(opts.marginCells);
     if (!isFinite(marginCells) || marginCells < 0) throw new Error('detail: marginCells invalid');
-    const edges = transformProfile(profile, xM, yM, res, cellM, mpp, marginCells);
+    const profileApi = (typeof module === 'object' && module.exports)
+      ? require('./river/profile.js')
+      : globalThis.WORLD_V2_RIVER_PROFILE;
+    if (!profileApi || typeof profileApi.edgeAueOuterM !== 'function'
+      || typeof profileApi.polylineMinDistanceSq !== 'function'
+      || typeof profileApi.edgesAdjacent !== 'function') {
+      throw new Error('detail: river/profile module required for local Aue cleanup');
+    }
+    let edges = transformProfile(profile, xM, yM, res, cellM, mpp, marginCells);
+    edges = pruneAueOverlapsLocal(profileApi, edges, res, sizeM, 1);
     const localProfile = {
       res: res,
       worldMeters: sizeM,
@@ -396,6 +454,9 @@
       height: carved.height,
       zone: carved.zone,
       water: riverWater,
+      localEdges: edges,
+      localRes: res,
+      localWorldMeters: sizeM,
       waterMask: waterMask,
       maskMetrics: {
         lakeCells: lakeCells,

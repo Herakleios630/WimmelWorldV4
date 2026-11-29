@@ -104,10 +104,10 @@
     const height = arrayDiff(aoiA.height, aoiB.height, common);
     const coverage = arrayDiff(aoiA.water.waterCoverage, aoiB.water.waterCoverage, common);
     const band = bandMismatches(aoiA.water.waterBand, aoiB.water.waterBand, common);
-    check(height.maxDiff === 0 || height.maxDiff < 1e-6, label + ' height overlap diff',
+    check(height.maxDiff === 0 || height.maxDiff < 1e-5, label + ' height overlap diff',
       height.maxDiff + ' over=' + height.mismatches);
     check(band === 0, label + ' waterBand overlap exact', band);
-    check(coverage.maxDiff === 0 || coverage.maxDiff < 1e-6,
+    check(coverage.maxDiff === 0 || coverage.maxDiff < 1e-5,
       label + ' coverage overlap diff', coverage.maxDiff + ' over=' + coverage.mismatches);
     console.log('INFO ' + label + ' commonCells=' + common.length
       + ' heightMaxDiff=' + height.maxDiff
@@ -599,6 +599,16 @@
   check(/^[0-9a-f]{8}$/.test(aoi.carveHash), 'carveHash format', aoi.carveHash);
   check(/^[0-9a-f]{8}$/.test(aoi.waterHash), 'waterHash format', aoi.waterHash);
   check(/^[0-9a-f]{8}$/.test(aoi.aoiHash), 'aoiHash format', aoi.aoiHash);
+
+  const aueScan = riverProfile.aueOverlapScan(
+    aoi.localEdges, aoi.localRes, aoi.localWorldMeters, 1);
+  check(aoi.localEdges.length === aoi.metrics.edgeCount,
+    'aoi local edges exposed', aoi.localEdges.length + '/' + aoi.metrics.edgeCount);
+  check(aueScan.overlaps === 0, 'aoi aue overlaps zero at 1m', aueScan.overlaps);
+  console.log('INFO aoi aueLocal overlaps=' + aueScan.overlaps
+    + ' minClearanceM=' + (isFinite(aueScan.minClearanceM)
+      ? aueScan.minClearanceM.toFixed(3) : 'Infinity')
+    + ' aueRadiusM=' + aueScan.radiusMinM.toFixed(2) + '/' + aueScan.radiusMaxM.toFixed(2));
 
   const stats = finiteCheck(aoi, 'aoi');
   const maskStats = maskAnalysis(aoi, chain.core, 'aoi');

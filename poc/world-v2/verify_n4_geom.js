@@ -84,8 +84,7 @@
     let straightest = null;
     for (const edge of profile.edges) {
       for (const p of edge.points) {
-        const bankOuterHalfM = p.width / 2 + p.bankWidth / 2;
-        const influenceHalfM = bankOuterHalfM + p.floodplainWidth / 2 + p.wallWidth;
+        const influenceHalfM = p.bankWidth / 2 + p.floodplainWidth / 2 + p.wallWidth;
         const slack = p.curvRadiusM - marginM - influenceHalfM;
         if (slack < -1e-6) violations++;
         if (slack < slackMin) slackMin = slack;

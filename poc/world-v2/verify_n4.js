@@ -88,8 +88,8 @@
       if (edge.bankHeight <= 0 || edge.bankWidth <= 0
         || edge.bankWidth < edge.width - 1e-9
         || edge.bankWidth > 3 * edge.width + 1e-9) bankViolations++;
-      if (edge.width <= 0 || edge.depth <= 0 || edge.depth < 0.5 - 1e-9
-        || edge.depth > 3 + 1e-9 || edge.bankHeight < 0.25 - 1e-9
+      if (edge.width <= 0 || edge.depth <= 0 || edge.depth < 0.2 - 1e-9
+        || edge.depth > 4 + 1e-9 || edge.bankHeight < 0.25 - 1e-9
         || edge.bankHeight > 0.75 + 1e-9 || edge.floodplainGrade < 0.01 - 1e-9
         || edge.floodplainGrade > 0.03 + 1e-9) rangeViolations++;
       const aueRatio = edge.floodplainWidth / edge.width;
@@ -140,7 +140,6 @@
     const corr = corrDenom > 0 ? covNum / corrDenom : 0;
     check(corr <= -0.30, tag + ' floodplain widens on flatter edges', corr.toFixed(3));
     check(orderSet.size >= 2, tag + ' multiple orders present', orderSet.size);
-    geom.aueOverlapCheck(profile, tag, riverProfile, check);
     geom.aueSelfIntersectCheck(profile, tag, check);
     console.log('INFO ' + tag + ' profile edges=' + profile.edges.length + ' removed=' + profile.removedEdgeIds.length + ' prunedSubtrees=' + profile.metrics.auePrunedSubtrees + ' overlapPairsBefore=' + profile.metrics.aueOverlapPairsBefore + ' points=' + profile.metrics.pointCount + ' drop=' + profile.metrics.dropMin.toFixed(3) + '/' + profile.metrics.dropMax.toFixed(3) + ' width=' + profile.metrics.widthMin.toFixed(2) + '/' + profile.metrics.widthMax.toFixed(2) + ' depth=' + profile.metrics.depthMin.toFixed(2) + '/' + profile.metrics.depthMax.toFixed(2) + ' floodplain=' + floodMin.toFixed(1) + '/' + floodMax.toFixed(1) + ' grade=' + profile.metrics.floodplainGradeMin.toFixed(3) + '/' + profile.metrics.floodplainGradeMax.toFixed(3) + ' lifted=' + profile.metrics.liftedEdges + ' lakeNodes=' + profile.metrics.lakeNodes + ' lakeEdgesDropped=' + profile.metrics.lakeEdgesDropped + ' submergedEdges=' + profile.metrics.submergedEdges + ' lakeSpread=' + profile.metrics.lakeNodeSpreadMaxM.toFixed(9) + ' landSpread=' + profile.metrics.landNodeSpreadMaxM.toFixed(4) + ' slopeR=' + corr.toFixed(3) + ' profileHash=' + profile.profileHash);
     return { floodMin: floodMin, floodMax: floodMax };

@@ -430,6 +430,20 @@
       const edge = profile.edges[e];
       const points = edge.points;
       if (!Array.isArray(points) || points.length < 2) continue;
+      let ex0 = Infinity;
+      let ey0 = Infinity;
+      let ex1 = -Infinity;
+      let ey1 = -Infinity;
+      for (let s = 0; s < points.length; s++) {
+        if (points[s].x < ex0) ex0 = points[s].x;
+        if (points[s].x > ex1) ex1 = points[s].x;
+        if (points[s].y < ey0) ey0 = points[s].y;
+        if (points[s].y > ey1) ey1 = points[s].y;
+      }
+      const reachM = ((edge.width || 0) / 2 + (edge.bankWidth || 0) / 2
+        + (edge.floodplainWidth || 0) / 2 + (edge.wallWidth || 0)) / mpp + 2;
+      if (ex1 + reachM < x0 || ex0 - reachM > x1) continue;
+      if (ey1 + reachM < y0 || ey0 - reachM > y1) continue;
       const line = buildSpline(points, mpp, dsM, minCore, minBank, minFlood);
       if (!(line.total > 0)) continue;
       splineSamples += line.count;

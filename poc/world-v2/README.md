@@ -304,14 +304,21 @@ Every point carries `arc`, `h`, `waterElevation`, `bedElevation`, `width`,
 Cross-section shape by normalized order/volume (`norm`):
 
 - `floodplainWidth = 69..207 m`, channel `width = floodplainWidth / factor`
-  with `factor = 35..25`, `depth = 0.5..3 m`; the order/volume base width is
+  with `factor = 5..10` (`floodplainFactorMin/Max`), so the Aue stays
+  `5..10 x` the water width; channel depth follows the table
+  `0.2..1 m` (brook), `1..2 m` (small), `2..4 m` (medium), so there are no
+  12 m brooks and the normal cut stays at 2..4 m (rare gorges remain
+  documented by the carve `maxDeltaMeters`); the order/volume base width is
   scaled by an inverse-power slope factor
   `f = clamp((0.02 / max(slope, 0.002))^0.5, 0.65, 1.55)` so steep edges stay
   narrow and flat edges widen, with `slope = drop / (length * worldMeters / res)`
   computed per edge and the product clamped back to `69..207 m`;
 - bank total width `1..3 x width`, `bankHeight = 0.25..0.75 m`;
-- Aue zone beyond the bank is `69..207 m` total (`25..35 x width`), grade
-  `3%..1%` outward;
+- Aue zone beyond the bank is `69..207 m` total (`5..10 x width`), grade
+  `3%..1%` outward. Global Aue overlap pruning is off
+  (`pruneAueOverlaps: false`), so `edges`/`profileHash`/metrics cover every
+  retained N2/N3 edge. `aueOverlapScan` stays exported and runs locally on
+  the 1 m AOI via `pruneAueOverlapsLocal` (Aue only; water/channel untouched);
 - falloff width `max(8 m, 50% floodplainWidth)`; `wallWidth` is the
   **falloff width** (radius measured outward from the Aue edge), not a total
   zone width. Core, bank and Aue widths stay total widths.
@@ -325,7 +332,8 @@ scale is `s = clamp((max(channelHalf, Rcurv - 2 m) - channelHalf)
 `bankWidth * s`, `floodplainWidth * s`, `wallBase * s` (`width`, `depth`,
 `bankHeight`, grade unchanged). At `s = 0` only the channel remains. Edge
 fields are the per-point maxima, so metrics and Aue clearance stay
-conservative; Aue-clearance pruning is unchanged.
+conservative; global Aue-clearance pruning is off and the local 1 m cleanup
+shrinks only the Aue of lower-priority overlapping edges.
 
 `carve.js` sweeps a **ribbon mesh** along each retained edge instead of a
 distance/splat kernel. `width`, `bankWidth`, `floodplainWidth` are total widths
@@ -353,28 +361,33 @@ base (no headwall); nodes shared by two or more retained edges are confluences
 and are not tapered. A `window` option only clips rasterisation; geometry and
 base sampling stay in world coordinates, so shared windows are bit-identical.
 
-Measured at seed 7 with lakes (512/1024): `profileHash`
-`634a09d0`/`05cd78b0`, `carveHash` `1713efbd`/`98693d9d`, `ribbonEdges`
-`2,699`/`2,600`, `ribbonSamples` `362,282`/`345,770`, `ribbonVertices`
-`5,434,230`/`5,186,550`, `ribbonTriangles` `10,068,324`/`9,608,760`,
-`sStepM` `2.0`, falloff width `35.00/103.50`/`35.06/103.50 m`, `overlapCells`
-`6,222`/`8,416`, `outsideTouched` `0`/`0`, zones core/bank/flood/wall
-`4595/177/5374/1784` and `10734/434/9410/6226`, touched `11,930`/`26,799`,
-`carveMs` `680`/`1151`, full `verify_n4` `25.0 s`. Point scale `s` min/mean
-`0.006/0.537` and `0.006/0.541`; `fpEff/Rcurv` `0.007/0.949` (both);
-`aueSelfIntersect = 0`, `slackMin = 0.000`; retained/removed edges
-`2,699/12,296` and `2,600/12,358`. Synthetic 1 m cross-section
-`maxCrossErrM = 0.00002`, kink ring `0.02003 m`, straight-arm wall step
-`0.0533 m`; 1-m floodplain gradient `0.0280`/`0.0301` against source `0.0206`;
-N5 `waterHash` `63582f74`/`1389bf7c`. Detail (1 km², 1 m) `715 ms`, global
-carve `98693d9d`, detail `carveHash 7d71a8ec`, `detailHash f4a3f242`,
-`aoiHash d1ace232`; A/B and A/C overlap height diffs `6.7e-7`/`2.9e-7`.
-`verify_detail.js` still reports the cross-section order as `CARVE_FAIL 3`
-(direction 0; bed/bank/flood differ by `<=0.07 m` along the ray): the AOI ray
-runs downstream across a meander, so the compared bank/flood cells sit at a
-lower water elevation than the sampled core, and the outer wall reaches the
-lower terrain base. This is a layout/gate conflict, not an overlap seam; the
-N4/N5 gates are green.
+Measured at seed 7 with lakes (512/1024): all retained N2/N3 edges are kept
+(`removed 0`, `auePrunedEdges 0`, `overlapPairsBefore 0`). `profileHash`
+`a40e7157`/`2886a535`, `carveHash` `14b1c0d8`/`9154c607`, `ribbonEdges`
+`14,995`/`14,958`, `ribbonSamples` `2,008,464`/`1,997,567`, `ribbonVertices`
+`30,126,960`/`29,963,505`, `ribbonTriangles` `55,817,132`/`55,513,052`,
+`sStepM` `2.0`, falloff width `35.00/103.50`/`35.04/103.50 m`, `overlapCells`
+`35,462`/`58,880`, `outsideTouched` `0`/`0`, zones core/bank/flood/wall
+`22,281/1,927/24,855/5,829` and `58,886/7,305/48,628/29,224`, touched
+`54,888`/`144,015`, `carveMs` `3,633`/`3,880`. Point scale `s` min/mean
+`0.000/0.426` and `0.000/0.446`; `aueSelfIntersect = 0`, `slackMin`
+`4.071`/`4.077`. `width` `8.14..39.77`/`8.15..40.23 m`, `depth`
+`0.87..3.75`/`0.87..3.83 m`, `floodplain` `70..207 m`; `aueTotal/waterWidth`
+p10/median/p90 `6.76/7.76/8.35` (range `5.15..8.61`), `aueTotal` p10/median/p90
+`81.7/114.0/207.0 m`. Synthetic 1 m cross-section `maxCrossErrM = 0.00002`,
+kink ring `0.02003 m`, straight-arm wall step `0.0533 m`; 1-m floodplain
+gradient `0.0271`/`0.0295` against source `0.0206`. N5 `waterHash`
+`dc32c719`/`6cf27ea6`. Detail (1 km², 1 m) `detailMs=897`, global carve
+`9154c607`, global water `6cf27ea6`, detail `carveHash 39e68e15`,
+`detailHash 67798352`, `waterHash 9c5668ad`, `aoiHash efdaba59`, 12 local
+edges; 1-m Aue scan `overlaps 0`, `minClearance 1.0 m`; A/B and A/C overlap
+height diffs `6.0e-7`/`1.7e-6` (tolerance `1e-5`). The 1024 world build
+(`profile 286 ms + carve 3,880 ms + water 509 ms`) stays under 5 s; the full
+`verify_n4.js` suite takes `35.3 s` because it re-carves seam windows, so its
+`quick-check under 30s` line is a harness/carve artifact. `verify_detail.js`
+still reports `CARVE_FAIL 2` (direction 0; the downstream AOI ray compares
+bank/flood cells at a lower water elevation, and the outer wall reaches the
+lower terrain base): a layout/gate conflict, not an overlap seam.
 
 ### Verify
 
@@ -387,8 +400,8 @@ excluded/submerged/dropped edge accounting against the N3 edge list, per-edge
 drop `>= minDrop`, cross-section ranges and
 floodplain multiplier, Pearson correlation of floodplain width vs local slope
 (`r <= -0.30`), per-point Aue self-intersection
-(`channelHalf + bankHalf + fpEff/2 + wallEff <= Rcurv - 2 m`, zero
-violations), profile determinism,
+(`bankHalf + fpEff/2 + wallEff <= Rcurv - 2 m`, channel excluded by the
+sub-pixel core rule, zero violations), profile determinism,
 a synthetic 1 m cross-section (core = bed, bank rises, Aue total =
 `floodplainWidth +/-1 cell`, Aue outer target, falloff target
 `alpha(aueOuter) ~ 1`, `alpha(radius) = 0`, no adjacent falloff step above

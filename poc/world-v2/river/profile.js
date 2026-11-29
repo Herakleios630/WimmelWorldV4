@@ -21,10 +21,11 @@
     verticalScaleMeters: 1000,
     floodplainMinMeters: 69,
     floodplainMaxMeters: 207,
-    floodplainFactorMin: 25,
-    floodplainFactorMax: 35,
-    depthMin: 0.5,
-    depthMax: 3,
+    floodplainFactorMin: 5,
+    floodplainFactorMax: 10,
+    depthMin: 0.2,
+    depthMax: 4,
+    pruneAueOverlaps: false,
     bankHeightMin: 0.25,
     bankHeightMax: 0.75,
     bankFactorMin: 1,
@@ -264,7 +265,11 @@
     const width = floodplainWidth / factor;
     return {
       width: width,
-      depth: lerp(opts.depthMin, opts.depthMax, norm),
+      depth: norm < 1 / 3
+        ? lerp(0.2, 1, norm * 3)
+        : norm < 2 / 3
+          ? lerp(1, 2, (norm - 1 / 3) * 3)
+          : lerp(2, 4, (norm - 2 / 3) * 3),
       bankHeight: lerp(opts.bankHeightMin, opts.bankHeightMax, norm),
       bankWidth: width * lerp(opts.bankFactorMin, opts.bankFactorMax, norm),
       floodplainWidth: floodplainWidth,
@@ -552,8 +557,9 @@
     const cellPx = Math.max(2, (2 * aueRadiusMaxM + marginM) / mpp);
     const gw = Math.ceil(topology.res / cellPx) + 2;
     const marginPadPx = marginM / (2 * mpp);
-    const aueOverlapPairsBefore = aueOverlapScan(
-      edges, topology.res, opts.worldMeters, marginM).overlaps;
+    const aueOverlapPairsBefore = opts.pruneAueOverlaps
+      ? aueOverlapScan(edges, topology.res, opts.worldMeters, marginM).overlaps
+      : 0;
 
     const priority = new Array(builtCount);
     for (let i = 0; i < builtCount; i++) priority[i] = i;
@@ -602,7 +608,7 @@
       }
     }
 
-    for (let q = 0; q < builtCount; q++) {
+    for (let q = 0; opts.pruneAueOverlaps && q < builtCount; q++) {
       const i = priority[q];
       if (removed[i]) continue;
       stamp++;
