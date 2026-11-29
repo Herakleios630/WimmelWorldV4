@@ -11,6 +11,47 @@ function dispColor(v, scale) {
   if (v < 0) return [240 - 40 * t, 240 - 210 * t, 240 - 210 * t];
   return [240 - 210 * t, 240 - 70 * t, 240 - 180 * t];
 }
+function blurGrid(src, sigma) {
+  const r = Math.max(1, Math.ceil(sigma * 2.5));
+  const n = r * 2 + 1;
+  const k = new Float32Array(n);
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const d = i - r;
+    const v = Math.exp(-(d * d) / (2 * sigma * sigma));
+    k[i] = v;
+    sum += v;
+  }
+  for (let i = 0; i < n; i++) k[i] /= sum;
+  const tmp = new Float32Array(src.length);
+  const out = new Float32Array(src.length);
+  for (let y = 0; y < GRID; y++) {
+    const row = y * GRID;
+    for (let x = 0; x < GRID; x++) {
+      let acc = 0;
+      for (let i = 0; i < n; i++) {
+        let xx = x + i - r;
+        if (xx < 0) xx = 0;
+        else if (xx > GRID - 1) xx = GRID - 1;
+        acc += src[row + xx] * k[i];
+      }
+      tmp[row + x] = acc;
+    }
+  }
+  for (let y = 0; y < GRID; y++) {
+    for (let x = 0; x < GRID; x++) {
+      let acc = 0;
+      for (let i = 0; i < n; i++) {
+        let yy = y + i - r;
+        if (yy < 0) yy = 0;
+        else if (yy > GRID - 1) yy = GRID - 1;
+        acc += tmp[yy * GRID + x] * k[i];
+      }
+      out[y * GRID + x] = acc;
+    }
+  }
+  return out;
+}
 function profileAt(q, d) {
   const side = d >= 0 ? 1 : -1;
   const u = Math.abs(d);
@@ -300,13 +341,22 @@ function drawView(data) {
       px4[o + 3] = 255;
     }
   } else if (S.view === "height") {
+    const shadeSrc = TERRAIN.active ? blurGrid(hgt, 6) : hgt;
+    const water = TERRAIN.waterMask ? blurGrid(new Float32Array(TERRAIN.waterMask), 12) : null;
+    let hlo = Infinity;
+    let hhi = -Infinity;
+    for (let i = 0; i < shadeSrc.length; i++) {
+      if (shadeSrc[i] < hlo) hlo = shadeSrc[i];
+      if (shadeSrc[i] > hhi) hhi = shadeSrc[i];
+    }
+    const hspan = hhi - hlo > 1e-6 ? hhi - hlo : 1;
     for (let y = 0; y < GRID; y++) {
       for (let x = 0; x < GRID; x++) {
         const i = y * GRID + x;
-        const hl = hgt[x > 0 ? i - 1 : i];
-        const hr = hgt[x < GRID - 1 ? i + 1 : i];
-        const hu = hgt[y > 0 ? i - GRID : i];
-        const hd = hgt[y < GRID - 1 ? i + GRID : i];
+        const hl = shadeSrc[x > 0 ? i - 1 : i];
+        const hr = shadeSrc[x < GRID - 1 ? i + 1 : i];
+        const hu = shadeSrc[y > 0 ? i - GRID : i];
+        const hd = shadeSrc[y < GRID - 1 ? i + GRID : i];
         let nx = -(hr - hl) / (2 * CELL) * 8;
         let ny = -(hd - hu) / (2 * CELL) * 8;
         let nz = 1;
@@ -315,11 +365,23 @@ function drawView(data) {
         ny *= inv;
         nz *= inv;
         const dot = nx * -0.48 + ny * -0.52 + nz * 0.705;
-        const g = Math.max(0, Math.min(255, Math.round(30 + 205 * Math.max(0, dot))));
         const o = i * 4;
-        px4[o] = g;
-        px4[o + 1] = g;
-        px4[o + 2] = g;
+        const e = (shadeSrc[i] - hlo) / hspan;
+        const g = Math.max(0, Math.min(255, Math.round(35 + 145 * (0.6 * Math.max(0, dot) + 0.4 * e))));
+        const wv = water ? Math.max(0, Math.min(1, water[i] * 1.6)) : 0;
+        if (wv > 0) {
+          const ws = 0.55 + 0.45 * Math.max(0, dot);
+          const wr = 18 + 26 * ws;
+          const wg = 60 + 58 * ws;
+          const wb = 105 + 78 * ws;
+          px4[o] = Math.round(g * (1 - wv) + wr * wv);
+          px4[o + 1] = Math.round(g * (1 - wv) + wg * wv);
+          px4[o + 2] = Math.round(g * (1 - wv) + wb * wv);
+        } else {
+          px4[o] = g;
+          px4[o + 1] = g;
+          px4[o + 2] = g;
+        }
         px4[o + 3] = 255;
       }
     }
@@ -346,6 +408,27 @@ function drawView(data) {
   if (S.render === "mesh" && S.view === "height") drawMesh(data);
 }
 function drawOverlay(rivers, data) {
+  if (TERRAIN.active && TERRAIN.grid
+    && (S.view === "height" || S.view === "delta" || S.view === "grid")) {
+    ctx.strokeStyle = "rgba(62,132,196,0.95)";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let r = 0; r < rivers.length; r++) {
+      const smp = rivers[r].samples;
+      if (smp.length < 2) continue;
+      let hw = 0;
+      for (let i = 0; i < smp.length; i++) hw += smp[i].hw;
+      hw /= smp.length;
+      ctx.lineWidth = Math.max(2, 2 * hw * K);
+      ctx.beginPath();
+      for (let i = 0; i < smp.length; i++) {
+        const q = smp[i];
+        if (i) ctx.lineTo(q.x * K, q.y * K);
+        else ctx.moveTo(q.x * K, q.y * K);
+      }
+      ctx.stroke();
+    }
+  }
   if (S.centerline) {
     ctx.strokeStyle = "#ff6257";
     ctx.lineWidth = 1;
@@ -434,3 +517,4 @@ function render() {
     " - Grid " + GRID + "x" + GRID + " - " + S.view;
   document.title = $("metrics").textContent;
 }
+

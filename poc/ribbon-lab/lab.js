@@ -20,7 +20,7 @@ const PRESETS = {
   adaptive: [[110, 300], [280, 360], [440, 440], [610, 520], [790, 560], [980, 610]],
   parallel: [[[360, -40], [360, 560], [360, 1070]], [[505, -40], [505, 560], [505, 1070]]]
 };
-const TERRAIN = { active: false, grid: null, scale: 80, raw: false };
+const TERRAIN = { active: false, grid: null, scale: 80, raw: false, meta: null, sizeM: 1024, waterMask: null, waterLevel: 0 };
 const S = {
   polylines: [], view: "delta", kernel: "cos",
   xa: 20, xc: 8, cw: 8, aueOffset: 0.2, aueSlope: 1.5,

@@ -58,6 +58,9 @@ function generateTerrain() {
   }
   TERRAIN.active = true;
   TERRAIN.raw = false;
+  TERRAIN.meta = null;
+  TERRAIN.sizeM = WORLD;
+  TERRAIN.waterMask = null;
 }
 function generateAdaptiveTerrain(kind) {
   if (!TERRAIN.grid) TERRAIN.grid = new Float32Array(GRID * GRID);
@@ -77,6 +80,9 @@ function generateAdaptiveTerrain(kind) {
   }
   TERRAIN.active = true;
   TERRAIN.raw = false;
+  TERRAIN.meta = null;
+  TERRAIN.sizeM = WORLD;
+  TERRAIN.waterMask = null;
 }
 function applyPreset(name) {
   const mixed = name === "mountain" || name === "plain";
@@ -158,6 +164,9 @@ function applyTerrainPixels(data) {
   TERRAIN.active = true;
   TERRAIN.raw = false;
   TERRAIN.scale = +$("terrainscale").value;
+  TERRAIN.meta = null;
+  TERRAIN.sizeM = WORLD;
+  TERRAIN.waterMask = null;
 }
 function sampleTerrainImage(img) {
   const c = document.createElement("canvas");
@@ -176,6 +185,91 @@ function applyFloatBuffer(buffer) {
   TERRAIN.grid = g;
   TERRAIN.active = true;
   TERRAIN.raw = true;
+  TERRAIN.meta = null;
+  TERRAIN.sizeM = WORLD;
+  TERRAIN.waterMask = null;
+}
+const SECTION_UI = {
+  mountain: { a0: 30, lam: 14, t0: 50, wmin: 0.15, wmax: 0.9, scale: 0.5 },
+  plain: { a0: 160, lam: 8, t0: 110, wmin: 0.5, wmax: 1.6, scale: 0.5 },
+  delta: { a0: 180, lam: 6, t0: 140, wmin: 0.6, wmax: 1.8, scale: 0.5 }
+};
+function applySectionMeta(meta) {
+  TERRAIN.meta = meta || null;
+  TERRAIN.sizeM = meta && meta.sizeM > 0 ? meta.sizeM : WORLD;
+  TERRAIN.waterLevel = meta && typeof meta.waterLevel === "number" ? meta.waterLevel : 0;
+  TERRAIN.waterMask = null;
+  if (meta && meta.waterMask) {
+    const src = typeof meta.waterMask === "string" ? meta.waterMask : meta.waterMask.data;
+    if (src) {
+      const raw = atob(src);
+      if (raw.length === GRID * GRID) {
+        const mask = new Uint8Array(GRID * GRID);
+        for (let i = 0; i < mask.length; i++) mask[i] = raw.charCodeAt(i) ? 1 : 0;
+        TERRAIN.waterMask = mask;
+      }
+    }
+  }
+}
+function riverLineFromMeta(meta) {
+  const scale = WORLD / (meta && meta.sizeM > 0 ? meta.sizeM : WORLD);
+  const out = [];
+  const edges = meta && Array.isArray(meta.riverLine) ? meta.riverLine : [];
+  for (let e = 0; e < edges.length; e++) {
+    const src = Array.isArray(edges[e]) ? edges[e] : edges[e].points;
+    if (!Array.isArray(src)) continue;
+    const pts = [];
+    for (let i = 0; i < src.length; i++) {
+      if (!Array.isArray(src[i]) || src[i].length < 2) continue;
+      pts.push([src[i][0] * scale, src[i][1] * scale]);
+    }
+    if (pts.length >= 2) out.push(pts);
+  }
+  return out;
+}
+function applySectionPreset(name) {
+  const p = SECTION_UI[name];
+  if (!p) return;
+  setVal("a0", p.a0);
+  setVal("lam", p.lam);
+  setVal("t0", p.t0);
+  setVal("wmin", p.wmin);
+  setVal("wmax", p.wmax);
+  setVal("scale", p.scale);
+}
+function applySection(name) {
+  if (!SECTION_UI[name]) return;
+  const base = "terrain/w2_sec_" + name;
+  setTerrainMsg("Sektion " + name + " laedt ...");
+  fetch(base + ".json").then((r) => {
+    if (!r.ok) throw new Error("HTTP " + r.status + " " + base + ".json");
+    return r.json();
+  }).then((meta) => fetch(base + ".f32").then((r) => {
+    if (!r.ok) throw new Error("HTTP " + r.status + " " + base + ".f32");
+    return r.arrayBuffer();
+  }).then((buf) => {
+    applyFloatBuffer(buf);
+    applySectionMeta(meta);
+    applySectionPreset(name);
+    const lines = riverLineFromMeta(meta);
+    $("view").value = "height";
+    readControls();
+    if (lines.length) {
+      S.polylines = lines;
+      render();
+      setTerrainMsg("Sektion " + name + ": xM " + meta.xM + ", yM " + meta.yM
+        + ", " + meta.riverLine.length + " RiverLine-Kanten, "
+        + (TERRAIN.waterMask ? meta.waterCells + " Wasserzellen" : "kein Wasser"));
+    } else {
+      autoValley();
+      setTerrainMsg("Sektion " + name + ": keine RiverLine - Auto-Tal");
+    }
+  })).catch((err) => {
+    generateTerrain();
+    setTerrainMsg("Sektion-Fehler: " + err.message + " - Fallback");
+    readControls();
+    render();
+  });
 }
 function loadTerrainBin(url, metaUrl, done) {
   const metaP = metaUrl ? fetch(metaUrl).then((r) => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null);
@@ -184,6 +278,7 @@ function loadTerrainBin(url, metaUrl, done) {
     return r.arrayBuffer();
   }).then((buf) => {
     applyFloatBuffer(buf);
+    applySectionMeta(meta);
     const mn = meta && typeof meta.min === "number" ? meta.min.toFixed(1) : "?";
     const mx = meta && typeof meta.max === "number" ? meta.max.toFixed(1) : "?";
     setTerrainMsg("Float-Terrain: " + url + " (" + mn + "-" + mx + " m)");
@@ -428,6 +523,11 @@ document.querySelectorAll("[data-preset]").forEach((btn) => {
     render();
   });
 });
+document.querySelectorAll("[data-section]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    applySection(btn.dataset.section);
+  });
+});
 $("terrainfile").addEventListener("change", (e) => {
   loadTerrainFile(e.target.files[0]);
 });
@@ -467,14 +567,20 @@ const chkKeys = ["perzone", "curvx", "centerline", "debug", "baseshade"];
 for (let i = 0; i < chkKeys.length; i++) {
   if (params.has(chkKeys[i])) $(chkKeys[i]).checked = params.get(chkKeys[i]) === "1";
 }
+const sectionName = params.get("section");
+const sectionKey = sectionName && SECTION_UI[sectionName] ? sectionName : null;
 const presetName = params.get("preset");
-applyPreset(PRESETS[presetName] ? presetName : presetName === "mountain" || presetName === "plain" ? presetName : "bend");
+if (!sectionKey) {
+  applyPreset(PRESETS[presetName] ? presetName : presetName === "mountain" || presetName === "plain" ? presetName : "bend");
+}
 readControls();
-render();
+if (!sectionKey) render();
 const terrainBin = params.get("terrainBin");
 const terrainMeta = params.get("terrainMeta");
 const terrainUrl = params.get("terrain");
-if (terrainBin) {
+if (sectionKey) {
+  applySection(sectionKey);
+} else if (terrainBin) {
   loadTerrainBin(terrainBin, terrainMeta, () => {
     if (params.get("river") === "auto") autoValley();
     else {

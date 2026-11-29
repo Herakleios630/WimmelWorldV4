@@ -9,11 +9,12 @@ klassische Scripts.
 
 | Datei | Inhalt | Zeilen |
 | --- | --- | --- |
-| `lab.js` | Basis/Terrain, Grid-Write, Partition, Konfluenz, Metriken | 453 |
-| `river.js` | Spline/Sampling, `terrainFeatures`, `buildRiver`, `W`, `targetAt`, Rampen | 303 |
-| `render.js` | Hillshade, Displacement, Weight/Gradient/Laplace, Doppel-Section, Mesh | 437 |
-| `brush.js` | UI, Presets, Terrain-Generatoren (Gebirge/Ebene/Adaptiv), Auto-Tal | 496 |
-| `index.html` | Layout, Regler, Scripts | 121 |
+| `lab.js` | Basis/Terrain, Grid-Write, Partition, Konfluenz, Metriken | 452 |
+| `river.js` | Spline/Sampling, `terrainFeatures`, `buildRiver`, `W`, `targetAt`, Rampen | 302 |
+| `render.js` | Hillshade, Wasser/See, Displacement, Weight/Gradient/Laplace, Mesh | 519 |
+| `brush.js` | UI, Presets, Sektionen, Terrain-Generatoren, Auto-Tal | 601 |
+| `index.html` | Layout, Regler, Sektions-Buttons, Scripts | 126 |
+| `tools/export_sections.js` | v2-Basisgelände, Fensterwahl, f32/JSON-Export | 444 |
 
 Jede Datei <800; `river.js` ist der Split des alten Profil-/Build-Teils.
 
@@ -73,61 +74,74 @@ W blenden auf `min`), PoU mit weicher Oeffnung; Seen sind nicht implementiert.
 Presets `Gebirge`, `Ebene`, `Adaptiv` erzeugen synthetische Terrainvarianten
 und setzen `a0/lambda/T0/wmin/wmax`; `Adaptiv` ist links Gebirge, rechts Ebene.
 
+## v2-Sektionen (Basisgelände)
+
+`tools/export_sections.js` baut v2 mit `seed=7, res=1024`, nimmt nur
+`sampleMonotone(core.heightGrid) * 1000` (Meter, **kein** v2-Carve) und
+exportiert je 1 km x 1 km als 384x384 Float32 (cellM 2.604) plus JSON. Die
+Fenster sind auf einen v2-Profilpunkt zentriert (Kante `order >= 1`), damit der
+Fluss sichtbar im Fenster liegt.
+
+| Sektion | xM / yM | Hoehe min-max | Auswahl |
+| --- | --- | --- | --- |
+| Gebirge | 38250 / 40750 | 594.5-796.8 m | max. Relief (208 m) mit Talteufe > 6 m, kein Wasser, 591 Profilpunkte / 2569 m Fluss |
+| Ebene | 19000 / 14000 | 185.2-196.9 m | min. Relief (11.9 m) mit Fluss, Land ringsum, kein Wasser, 289 Punkte / 1418 m |
+| Delta | 27000 / 57000 | 2.6-76.1 m | Flusspunkt <= 3 px am Meer, Seeanteil 29.8 %, 304 Punkte / 1757 m, 27 Muendungspunkte |
+
+JSON: `width/height/min/max/unit`, `xM/yM/sizeM/cellM`, `riverLine` (alle
+Profilkanten im Fenster, lokal in Metern, Punkte `[x,y,waterElevation]`),
+`riverLineNote`, `waterMask` (base64 Uint8, 1 = v2 `mask==0` Meer oder
+`lakeGrid>=0` See), `waterLevel` (Meer 0) und `lakeLevels`. Alle drei Fenster
+haben echte Profilkanten im Fenster; kein Fallback noetig.
+
 ## Shots
 
 Server `python -m http.server 8768 --directory poc`, Edge headless,
-`--virtual-time-budget=12000`, Float-Bin `terrain/w2_base_1km.f32` + `river=auto`.
-`grid`/`height` nutzen Float-Bin + Auto-Linie; die Auto-Linie im W2-Tal ist
-`vf≈0`, daher zeigt `lab_adaptive_section.png` den Ge/Be-Vergleich auf dem
-synthetischen `adaptive`-Preset. `lab_adaptive_section_float.png` ist dieselbe
-Section auf der Float-Bin-Auto-Linie (a 54 vs 151 m, vf 0.00/0.02).
+`--virtual-time-budget=15000`, `?section=mountain|plain|delta&shot=1`.
 
 | Shot | View | Messwerte |
 | --- | --- | --- |
-| `lab_adaptive_grid.png` | displacement | W2: Delta -2.26/+0.41 m, maxGrad 0.280 |
-| `lab_adaptive_height.png` | height | W2: maxGrad 0.280, maxKnick 1.909 |
-| `lab_adaptive_section.png` | section | Gebirge a 9.7 (vf 1.00) vs Ebene a 123.5 m (vf 0.00) |
-| `lab_adaptive_section_float.png` | section | Float-Bin: a 54.3 vs 150.9 m, vf 0.00/0.02 |
+| `lab_section_mountain.png` | height | W 633.96 m, a 18.7 m, vf 0.09 (Ge/Be 4/22, vf 1.00/0.03), Bettfehler 0.000, maxGrad 3.376, maxKnick 8.512, maxCut 18.98, hash 560f8284 |
+| `lab_section_plain.png` | height | W 186.11 m, a 166.3 m, vf 0.00, Bettfehler 0.000, maxGrad 0.357, maxKnick 1.979, maxCut 2.10, hash 20e084e1 |
+| `lab_section_delta.png` | height | W 55.60 m, a 126.9 m, vf 0.00, Bettfehler 0.000, maxGrad 0.433, maxKnick 2.670, maxCut 2.92, hash eef51e65 |
 
-Per Read geprueft: Grid zeigt einen duennen Kanal-Cut (nicht aufgefuellt) und
-ein breites, hangabhaengiges Aue-Band; keine Mesh-Linien im Delta. Height zeigt
-die Basisreliefs (W2) mit glattem, flachem Cut (maxGrad 0.280). Section:
-Gebirge schmal/steil (a 9.7, bank 3.0), Ebene breit/flach (a 123.5, bank 12.0).
-Der W2-Auto-Schnitt ist eine reliefarme Talsohle, daher dort `vf≈0`.
+Per Read geprueft: Gebirge zeigt das reale v2-Hochrelief mit zwei Fluessen in
+breiten, dunklen Talzuegen, schmaler Aue (a 18.7, vf 0.09) und ohne
+Mesh-Linien. Ebene ist glattes Flachland (11.9 m Relief) mit Fluss quer durchs
+Fenster, breiter Aue (a 166.3) und ohne Facetten. Delta zeigt das geglaettete
+Meer (29.8 % Seeanteil) und eine Muendung rechts der Mitte; Fluss-Wasser kommt
+aus dem POC-Modell. Die Height-Ansicht glaettet fuer Float-Terrain nur die
+Hillshade-Normalen (sigma 6 Zellen) und die Wasserdecke (sigma 12), um die
+Dreiecks-/Maskenkanten des 69-m-v2-Rasters nicht als Mesh-Linien zu zeigen;
+Geometrie und Metriken bleiben unveraendert.
 
-## Abnahme / Messwerte
+## Presets
 
-| Metrik | Alt (README) | Adaptiv neu | Float-Bin W2 neu |
-| --- | --- | --- | --- |
-| Bettfehler | - | 0.000 m | 0.000 m |
-| maxCut (Kanal) | 3.00 | 19.51 | 2.26 |
-| maxCut Aue | - | 2.12 | 1.78 |
-| maxFill | 0.49 | 0.15 | 0.41 |
-| maxGrad | 0.782 | 3.569 | 0.280 |
-| maxKnick | 3.614 | 8.566 | 1.909 |
-| Δ Rand | 0.06 | 0.006 | 0.005 |
+Buttons `Sektion Gebirge/Ebene/Delta` bzw. `?section=mountain|plain|delta`
+laden `terrain/w2_sec_<name>.f32` + `.json`, setzen `riverLine` (sonst
+Auto-Tal), `view=height` und die Sektionsparameter (`a0/lam/T0/wmin/wmax`).
+Die bestehende Aue (chi, isotones W, softCaps) bleibt unveraendert; Wasser
+wird nur dargestellt, nicht modelliert.
 
-Der Kanal-Cut ist bewusst nicht mehr durch `C_max` begrenzt (cut-first); die
-19.5 m entstehen nur in der steilen Gebirgsrinne des synthetischen Presets,
-die Aue-Caps bleiben mit 2.12 m <= CmaxAue(2.05)+0.2. Der W2-Lauf ist mit
-2.26 m Cut, 0.41 m Fill, 0.280 Grad und 1.909 Knick deutlich smoother als der
-alte Stand. `a vs cs`: Gebirge 14 m / Ebene 123 m (vf 1.00/0.00).
+## Abnahme / Checks
 
-## Checks / Zeit
-
-- `node --check lab.js river.js render.js brush.js` OK; kein BOM; keine
-  Kommentare; jede Datei <800 Zeilen.
-- Determinismus: Delta-Hash zweimal identisch (`a6031c36` adaptive,
-  `cccf4ba5` Float-Bin W2).
-- Reale Renderzeit adaptiv 471-780 ms (erster Lauf inkl. Terrain), <1 s;
-  im Headless-Virtual-Time wird der async Float-Lauf als 0 ms gemeldet.
-- Keine Aenderung ausserhalb `poc/ribbon-lab`.
+- `node --check lab.js river.js render.js brush.js tools/export_sections.js`
+  OK; kein BOM; alle Dateien <800 Zeilen.
+- Export deterministisch: Terrain-Hash `93d449fd`, Sektions-Hashes
+  `560f8284` / `20e084e1` / `eef51e65`.
+- Headless gerendert mit `--window-size=900,900`, Screenshots per Read
+  geprueft; keine Aenderung ausserhalb `poc/ribbon-lab`.
 
 ## Offene Punkte
 
 - `bank` wird in tiefen Rinnen ueber die 2-4-m-Spanne hinaus verbreitert, um
-  die Wandsteigung zu begrenzen (Teil des Cut-first-Kompromisses).
-- Die Float-Bin-Auto-Linie liegt in einer reliefarmen Talsohle (`vf≈0`); ein
-  Gebirge/Ebene-Section-Shot darauf zeigt nur die Talbreiten-Variation.
-- Seen an der Konfluenz sind nicht implementiert; Konfluenz-Shots fehlen in
-  dieser Runde.
+  die Wandsteigung zu begrenzen (Teil des Cut-first-Kompromisses); im
+  Gebirge entsteht dadurch maxCut 18.98 m und maxGrad 3.376.
+- `sampleMonotone` liefert das v2-Raster (69 m); das 1-km-Fenster wirkt im
+  Height-Shot reliefarm, weil nur die grossen Formen erhalten sind.
+- `waterMask` ist 1 Bit pro 2.6-m-Zelle aus dem 69-m-v2-Raster; die
+  Anzeige glaettet, das JSON nicht. Wasserlevel ist nur als See-/Meerwert
+  exportiert, nicht pro Zelle.
+- POC-Massstab ist 1024 Einheiten fuer 1000 m; `riverLine` wird beim Laden
+  mit 1024/1000 skaliert.
+- Keine M2-/M3-Abnahme; dies ist ein POC-Sichtcheck, kein Vollsuite-Lauf.
