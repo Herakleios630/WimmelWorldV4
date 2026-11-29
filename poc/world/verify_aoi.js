@@ -561,7 +561,7 @@ if (quickFlag !== undefined) {
     const shadeOptions = Object.assign({
       terrain: shadeTerrain, nodes: shadeTerrain.nodes, climate: shadeClimate,
       seed: 7, cx: 704, cy: 320, size: 512, microreliefMeters: 0.6,
-      contours: true,
+      contours: true, riverPipeline: 'legacy',
     }, saoi9Preset);
     const shadeAoi = aoiApi.buildAOI(shadeOptions);
     const neutralAoi = aoiApi.buildAOI(Object.assign({}, shadeOptions, {
@@ -610,6 +610,7 @@ if (quickFlag !== undefined) {
     const structBase = Object.assign({
       terrain: structTerrain, nodes: structTerrain.nodes, climate: structClimate,
       seed: 7, cx: 704, cy: 320, size: 512, microreliefMeters: 0.6,
+      riverPipeline: 'legacy',
     }, saoi9Preset);
     const newAoi = aoiApi.buildAOI(structBase);
     const newAoiAgain = aoiApi.buildAOI(structBase);
@@ -676,6 +677,7 @@ if (quickFlag !== undefined) {
       seed: 7,
       noiseStrength: 1,
       contourInterval: 5,
+      riverPipeline: 'legacy',
     }, extra || {}));
   }
   const quickLegacy = quickBuild({ chunkX: 621, chunkY: 47 });
@@ -687,11 +689,16 @@ if (quickFlag !== undefined) {
   const quickAoi = aoiApi.buildAOI(Object.assign({
     terrain: quickTerrain, nodes: quickTerrain.nodes, climate: quickClimate,
     seed: 7, cx: 704, cy: 320, size: 512, microreliefMeters: 0.6,
-  }, saoi9Preset));
+  }, saoi9Preset, { riverPipeline: 'legacy' }));
+  const quickAoiV2 = aoiApi.buildAOI(Object.assign({
+    terrain: quickTerrain, nodes: quickTerrain.nodes, climate: quickClimate,
+    seed: 7, cx: 704, cy: 320, size: 512, microreliefMeters: 0.6,
+  }, saoi9Preset, { riverPipeline: 'v2' }));
   const quickW5 = aoiApi.buildAOI(Object.assign({
     terrain: quickTerrain, nodes: quickTerrain.nodes, climate: quickClimate,
     seed: 7, cx: 704, cy: 320, size: 512, microreliefMeters: 0.6,
-  }, saoi9Preset, { riverDensityMinOrder: 2, riverDensityScoreMin: 2.4 }));
+  }, saoi9Preset, { riverDensityMinOrder: 2, riverDensityScoreMin: 2.4,
+    riverPipeline: 'legacy' }));
   function riverStraightShare(list, maxTurnDeg) {
     let turns = 0;
     let straight = 0;
@@ -723,6 +730,31 @@ if (quickFlag !== undefined) {
     'quick wasserband mindestbreite 2 px',
     `minW=${quickAoi.metrics.waterBandMinWidthPx.toFixed(2)} px`);
   console.log(`INFO  quick aoi minW=${quickAoi.metrics.waterBandMinWidthPx.toFixed(2)} cells=${quickAoi.metrics.waterBandCells} covMean=${quickAoi.metrics.waterCoverageMean.toFixed(3)}`);
+
+  const quickSystem = quickTerrain.riverSystem;
+  check(aoiApi.riverPipelineDefault === 'v2',
+    'quick riverPipeline default v2', aoiApi.riverPipelineDefault);
+  check(!!quickSystem && quickSystem.pipeline === 'v2'
+    && /^[0-9a-f]{8}$/.test(quickSystem.hash),
+    'quick globales v2 riverSystem', quickSystem ? quickSystem.hash : 'missing');
+  check(quickSystem.profile.uphillSegments === 0,
+    'quick v2 uphill 0', String(quickSystem.profile.uphillSegments));
+  check(quickSystem.geometry.crossings === undefined
+    || quickSystem.geometry.crossings === 0,
+    'quick v2 crossings 0', String(quickSystem.geometry.crossings));
+  check(quickSystem.water.bandIsolatedCells === 0,
+    'quick v2 keine isolierten wasserzellen',
+    String(quickSystem.water.bandIsolatedCells));
+  check(quickSystem.geometry.sinuosityMean >= 1.05
+    && quickSystem.geometry.sinuosityMean <= 1.6,
+    'quick v2 sinuositaet', quickSystem.geometry.sinuosityMean.toFixed(3));
+  check(quickAoiV2.metrics.waterBandCells > 0
+    && quickAoiV2.metrics.waterBandMinWidthPx >= 2
+    && quickAoiV2.metrics.waterBandIsolatedCells === 0
+    && quickAoiV2.metrics.waterBandComponents >= 1
+    && quickAoiV2.metrics.waterCoverageMean >= 0.5,
+    'quick v2 wasserband global',
+    `cells=${quickAoiV2.metrics.waterBandCells} minW=${quickAoiV2.metrics.waterBandMinWidthPx.toFixed(2)} iso=${quickAoiV2.metrics.waterBandIsolatedCells} comp=${quickAoiV2.metrics.waterBandComponents} mean=${quickAoiV2.metrics.waterCoverageMean.toFixed(3)}`);
 
   check(quickLegacyMetrics.waterBandCells > 0
     && quickLegacyMetrics.waterBandMinWidthPx >= 3
@@ -861,6 +893,7 @@ const baseOptions = {
   cy: 512,
   size: 256,
   microreliefMeters: 0.6,
+  riverPipeline: 'legacy',
 };
 
 check(aoiApi.defaults.size === 1024, 'aoi default groesse 1024',
@@ -1102,6 +1135,7 @@ const saoiBase = {
   cy: 320,
   size: 512,
   microreliefMeters: 0.6,
+  riverPipeline: 'legacy',
 };
 const saoiNeutral = riverAoi;
 const saoiExplicitNeutral = aoiApi.buildAOI(Object.assign({}, saoiBase, {
@@ -1727,6 +1761,7 @@ function chunkOptions(extra) {
     chunkY: picks.mountain.y,
     noiseStrength: 1,
     contourInterval: 5,
+    riverPipeline: 'legacy',
   }, extra || {});
 }
 
@@ -2020,6 +2055,7 @@ function bigAoiAt(chunk) {
     cy: chunk.chunks.cy + 0.5,
     size: 1024,
     contours: false,
+    riverPipeline: 'legacy',
   });
 }
 

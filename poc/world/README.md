@@ -16,6 +16,368 @@ zur AOI/Chunk-Übersicht mit zwei klickbaren Vorschauen, entfernt
 Zeilenbanding per Dithering/Normalenglättung und kachelt Chunks über ein
 globales Sample-Raster nahtfrei. Keine Siedlungen, keine Engine.
 
+## M0-Baseline: Fluss-/Wasser-Invarianten (hydrology-rebuild)
+
+Read-only Instrumentierung, keine Verhaltensaenderung. Misst Seed 7, Terrain
+1024 (radius 2), AOI-Optionen default (center 512,512, microrelief 0.6, climate).
+
+Aufruf: `node poc/world/verify_river_invariants.js` (ca. 8.6 s, Marker
+`RIVER_INVARIANTS_OK`).
+
+| Messung | 512 | 1024 |
+|---|---|---|
+| visible/total rivers | 6/21 | 13/51 |
+| uphillSegments (Toleranz 0) | 9 (max 1.1835 m) | 37 (max 3.1591 m) |
+| crossingsBeforeGeom | 0 | 0 |
+| crossingsAfterGeom | 0 | 0 |
+| sinuosityActive mean/min/max (n) | 1.257/1.229/1.309 (6) | 1.272/1.220/1.338 (14) |
+| sinuosityInactive mean/min/max (n) | 1.183/1.105/1.258 (15) | 1.195/1.105/1.300 (37) |
+| straightShare (eff. Amplitude < 50 %) | 100.0 % | 92.3 % |
+| emptyBeds / bedCells | 1237/9290 (13.3 %) | 4258/33355 (12.8 %) |
+| amplitudeFactor min/mean/median | 0.392/0.393/0.393 | 0.391/0.441/0.393 |
+| buildMs AOI | 598 ms | 1602 ms |
+
+Hashes: terrain `93d449fd`, climate `2949a967`, AOI 512 `73ca1dc7`,
+AOI 1024 `0c64bbf1`; Invarianten `12b6cd6b` / `08fd36de`.
+
+Definitionen (bewusst unabhaengig von v1-Zaehlern):
+
+- visible = `display != 0` und `width > 0`.
+- crossingsBeforeGeom: gerade Knoten-Kanten-Chords; crossingsAfterGeom:
+  gezeichnete Meander-Polylinien. Beide paaren alle sichtbaren Segmente
+  unabhaengig, ueberspringen Shared-Node-Paare und zaehlen eine Kollision,
+  wenn sich Segmente schneiden oder ihr Abstand <= (w1+w2)/2 ist.
+- sinuosityActive/Inactive: `riverWaterActive` (perennial oder order >= 2),
+  ueber alle Flusskanten mit `width > 0`.
+- amplitudeFactor/straightShare: Terrain-Faktor der sichtbaren AOI-Kanten;
+  straight = Faktor < 0.5.
+- emptyBeds: Zellen im Bettkorridor (`max(0.75, w/2)+1` Samples) sichtbarer
+  Fluesse, die im Wasserband (`aoi.waterBand`) nicht als Wasser gerastert sind.
+
+## M1: Flusskern als eigenes Modul (hydrology-rebuild)
+
+Reine Extraktion der Graph-/Meander-Erzeugung aus `terrain.js` nach
+`river/core.js` (Browser `window.WORLD_RIVER_CORE`, Node `module.exports`).
+Enthaelt `buildRiverGeometry` (Meander-Punkte, Konfluenz-Taper, Konflikt-
+Daempfung, Sinuositaets-Summary) und `writeMeanderEdge`; keine Display-,
+Hoehen-, Carve- oder Gate-Logik. Eingaben: `nodes`, `rivers`, `volume`,
+`seed`, `res`, `mainThreshold`.
+
+A/B-Nachweis: `node poc/world/verify_river_core.js` (ca. 8.5 s, Marker
+`RIVER_CORE_OK`). Baut Terrain Seed 7 fuer 512 und 1024 und vergleicht
+`riverPoints` (quantisiert 1e-6), `riverPointOffsets`, Sinuositaets-Summary
+und Geometrie-Hash.
+
+| Fall | Punkte | Geometrie-Hash | Terrain-Hash |
+|---|---|---|---|
+| 512 | 578370 | `e4191f43` | `90868d27` |
+| 1024 | 2316990 | `cb02e932` | `93d449fd` |
+
+Byte-identisch in beiden Faellen; bestehende Hashes unveraendert.
+
+## M2: Flussprofil entlang der Maander-Arc-Length (hydrology-rebuild)
+
+`river/profile.js` (Browser `window.WORLD_RIVER_PROFILE`, Node
+`module.exports`) erzeugt pro Flusskante ein Hoehenprofil `h(s)` entlang der
+kumulativen Meander-Arc-Length. Eingaben sind die Core-Geometrie
+(`riverPoints`, `riverPointOffsets`, Kanten-IDs), die Volumina, die
+Flussordnung und explizite Knotenhoehen in Metern. Das Modul liest keine
+Terrain-Arrays und schreibt keine; die Knotenhoehen werden nur innerhalb des
+Profils topologisch nachgelassen, damit jede Kante von der Quelle zur
+Muendung faellt.
+
+Pro Kante:
+
+- `s[k]`: kumulative Arc-Length in Metern (`71000 / res` pro Pixel).
+- `raw`/`h[k]`: lineare Interpolation der Knotenhoehen ueber `s`, danach
+  PAVA (nicht-steigend) und Mindest-Drop.
+- `minDrop` (Default `0,05 m`) gilt als **Gesamt-Drop pro Kante**, analog zu
+  `aoi.js`/`riverProfileMinDropM`; pro Punkt wird
+  `minDrop / (pointCount - 1)` abgezogen. Damit ist `h` streng fallend, auch
+  wenn die Terrain-Knotenhoehen am Zusammenfluss zu hoch liegen.
+- `waterElevation[k] = h[k]`, `bedElevation[k] = h[k] - depth`.
+- `width`/`depth` aus normiertem Volumen (bestehende AOI-Default-Formel,
+  `4 + 11 * sqrt(V/Vmain)`, Tiefe `min(3, 0.4 * width^0.65)`); `order` wird
+  mitgefuehrt, es gibt keine Display-/Gate-Filterung.
+
+Aufruf: `node poc/world/verify_river_profile.js` (Seed 7, 512/1024, ca. 8,1 s,
+Marker `RIVER_PROFILE_OK`). Geprueft werden pro Kante
+`h[k+1] <= h[k] - 1e-6`, monotone Arc-Length, `drop >= minDrop`, Wasser-/
+Bettlage, `uphillSegments = 0` sowie Profil-Determinismus und Hash.
+
+| Fall | Kanten | Punkte | Arc-Length | Drop min/max | Profil-Hash | Terrain-Hash |
+|---|---:|---:|---:|---:|---|---|
+| 512 | 19279 | 308464 | 321..816 m | 0,0500..222,681 m | `fbf0e2fa` | `90868d27` |
+| 1024 | 77233 | 1235728 | 150..420 m | 0,0500..175,885 m | `45c57de6` | `93d449fd` |
+
+`uphillSegments = 0` und `minEdgeDrop = 0,0500 m` in beiden Faellen. Das
+Terrain bleibt unveraendert (`93d449fd`). Keine Screenshots, keine Vollsuite.
+
+## M3: Topologische Konfliktloesung vor der Maander-Geometrie (hydrology-rebuild)
+
+`river/topology.js` (Browser `window.WORLD_RIVER_TOPO`, Node
+`module.exports`) prueft den Flussgraphen **vor** der Meander-Geometrie auf
+Konflikte der Knoten-zu-Knoten-Chords und loest sie rein topologisch. Das
+Modul liest nur `nodes`, `rivers`, `volumes` und optional `order`
+(`terrain.riverOrder`); es schreibt keine Punkte, Hoehen, Carve-, Display-
+oder Gate-Daten und reduziert weder Amplitude noch Breite.
+
+Konfliktdefinition (nur Chords, nicht die spaetere Meander-Polyline):
+
+- Kreuzung: zwei nicht benachbarte Kanten schneiden sich (`dist == 0`).
+- Enge Nachbarschaft: Chord-Abstand `< minDistance` (Segment-zu-Segment).
+- Kanten mit gemeinsamem Knoten sind Zusammenfluesse und zaehlen nicht.
+
+Deterministische Prioritaet: hoehere Ordnung, dann hoeheres Kantenvolumen
+(`max(volume[a], volume[b])`), dann niedrigerer Kantenindex gewinnt.
+Der Verlierer wird in dieser Reihenfolge behandelt:
+
+1. **Reroute:** Downstream-Ziel auf einen Knoten weiter flussabwaerts
+   (max. 2 Sprünge) oder auf Upstream-/Downstream-Knoten der Gewinnerkante
+   setzen. Akzeptiert nur ohne neue Kreuzung und mit weniger lokalen
+   Konflikten; Zyklen werden ueber einen Downstream-Erreichbarkeitstest
+   ausgeschlossen.
+2. **Merge:** Nur fuer Quellkanten ohne Zufluesse (kein Teilbaum wird
+   abgetrennt). Die Kante entfaellt, ihr Volumen wird der Gewinnerkante
+   zugeschlagen. Die Summe der Kantenvolumina bleibt erhalten.
+
+Einziger Parameter-Default ist `minDistance = 1.2` px (Chord-Mindestabstand,
+unabhaengig von der Aufloesung; beobachteter minimaler Chord-Abstand im
+Terrain-Netz ist ca. `1.03` px). `maxPasses = 6` und `MAX_REROUTE_SKIP = 2`
+sind interne Schleifenlimits.
+
+Aufruf: `node poc/world/verify_river_topology.js` (Seed 7, 512/1024, ca.
+9,6 s, Marker `RIVER_TOPO_OK`). Geprueft werden `crossingsBeforeGeom = 0`,
+eingehaltener Chord-Mindestabstand, unveraenderte Volumen-Summe,
+Kanten-/Volumen-Determinismus (zwei Laeufe, gleicher Hash) sowie die
+Terrain-Hashes.
+
+| Fall | Chords vorher (cross/prox) | nachher (cross/prox) | min. Abstand | Reroute/Merge/entfernt | Topologie-Hash | Terrain-Hash |
+|---|---|---:|---:|---:|---|---|
+| 512 | 0 / 48 | 0 / 0 | `1.2001` | 47 / 0 / 0 | `d0559035` | `90868d27` |
+| 1024 | 0 / 195 | 0 / 0 | `1.2006` | 180 / 2 / 2 | `b784dc8f` | `93d449fd` |
+
+Volumen-Summe vorher/nachher: `99612.948` (512) und `424243.527` (1024),
+quantisiert identisch. Das Terrain bleibt unveraendert; keine Screenshots,
+keine Vollsuite, keine Aenderung an `terrain.js`/`aoi.js`/`core.js`.
+
+## M4: Gelaende entlang der Maander-Geometrie einschneiden (hydrology-rebuild)
+
+`river/carve.js` (Browser `window.WORLD_RIVER_CARVE`, Node `module.exports`)
+nimmt ein Hoehenfeld in Metern (`heights`, `Float32Array`, `res * res`), die
+Knoten, die Core-Geometrie (`riverPoints`/`riverPointOffsets`) und die
+M2-Profile. Es erzeugt ein **neues** Hoehenfeld und veraendert die Eingabe
+nicht. Pro ausgewaehlter Kante wird die Maander-Polyline (Knoten + Core-
+Innenpunkte) einmal ueber ihre Bounding-Box besucht; die naechste Strecke
+liefert Bett-/Wasserhoehe (linear entlang `t`) und den Abstand.
+
+- Bett: `bedElevation[k]` aus `profile.js` (Kernradius aus `width / 2`).
+- Ufer: smoothstep von Bett zu natuerlichem Gelaende ueber eine Falloff-Zone
+  von `7 x width` (Konstante `FALLOFF_WIDTH_FACTOR = 7`).
+- Anwendung: `height = min(height, bedEnvelope)`. Das Gelaende wird nie
+  angehoben; ausserhalb der Korridore bleibt das Feld byte-identisch.
+- Raster-Untergrenze: Die Profilbreiten (4-26 m) sind bei 69-139 m/Zelle
+  subpixel. Damit Bett und Ufer im Raster darstellbar bleiben, gilt
+  `Kernradius >= 0.75` Zelle und `Falloff >= 1` Zelle. Das ist eine
+  Rasterisierungs-Untergrenze, keine neue physikalische Breite.
+- Kein `sqrt` in der Segment-Inner-Schleife (nur Distanzquadrate); ein
+  `sqrt` pro Kandidatenzelle. Keine Display-, Gate-, Topologie- oder
+  Wasserflaechen-Logik (M5).
+
+Default-Eingabe ist die physikalische Teilmenge `perennial[e] || display[e]`
+(`terrain.riverPerennial`/`riverDisplay`); `edges: [...]` ueberschreibt sie.
+Der Aufruf liefert neben `height`, `hash`, `edges`, `selectedEdges`,
+`totalEdges` und Metriken die Debug-Felder `envelope` (Bett/Ufer-Ziel,
+`Infinity` ausserhalb) und `coreMask` (Bettzellen).
+
+Aufruf: `node poc/world/verify_river_carve.js` (Seed 7, 512/1024, ca. 8,4 s,
+Marker `RIVER_CARVE_OK`). Geprueft werden ein synthetisches Flachfeld
+(Kern = Bett +/-0,01 m, Ufer monoton zum Rand, aussen unveraendert,
+Determinismus), auf dem Terrain: Eingabe unveraendert, keine NaN/Inf,
+`height <= source`, `height >= min(source, bed)`, Kern-Bett +/-0,01 m,
+unveraenderte Zellen ausserhalb der Korridore, Karvier-Determinismus und
+Hash sowie die Terrain-Hashes.
+
+| Fall | Kanten (gewaehlt/gesamt) | Korridor-Zellen | Kern-Zellen | Schnitt-Zellen | Bett-Fehler | max. Schnitt | Carve-Hash | Terrain-Hash | Carve |
+|---|---:|---:|---:|---:|---:|---:|---|---|---:|
+| 512 | 8342 / 19279 | 79821 | 41837 | 68893 | 0,000000 m | 237,08 m | `f3e247e7` | `90868d27` | 73 ms |
+| 1024 | 35269 / 77233 | 330045 | 173826 | 294181 | 0,000000 m | 177,13 m | `cb3d2623` | `93d449fd` | 232 ms |
+
+Das Terrain-Hash bleibt `93d449fd` (512: `90868d27`), das Eingabefeld ist
+byte-identisch. Keine Screenshots, keine Volllsuite, keine Wasserflaechen-
+Rasterung, keine Aenderung an `terrain.js`/`aoi.js`/`app.js`/`index.html`
+oder `river/core.js`/`river/profile.js`/`river/topology.js`.
+
+## P2: Breiter Falloff-Pinsel entlang der Arc-Length (hydrology-rebuild)
+
+P2 ersetzt die breitenabhaengige `7 x width`-Falloff-Zone durch einen
+**chunk-basierten Wirkradius**. Eine Chunk sind 69 m (Rasterzelle bei 1024).
+
+- Wirkradius: `radiusChunks` (Default 2, konfigurierbar 1-3) mal
+  `CHUNK_METERS = 69`, also 69/138/207 m. `radiusMeters` steht im Ergebnis.
+- Kernbett unveraendert: `max(width / 2, 0.75 Zelle)`, zusaetzlich auf
+  `0.6 x reachCells` begrenzt, damit der Falloff-Ring bei groben Rastern
+  nicht verschwindet.
+- Ufer/Tal: ein smoothstep-Falloff (`falloffBlend`, monoton, `w(0)=0`,
+  `w(1)=1`) ueber den gesamten Ring vom Kernradius bis zum Wirkradius.
+- Pro Polylinienpunkt entlang der Arc-Length: Die naechste Strecke liefert
+  `s` (aus Segmentindex + `t`) und damit `bedValue`; die Zelle erhaelt
+  `height = min(height, bedValue + (source - bedValue) * falloffBlend)`.
+  Dadurch folgt das Gelaende dem Maander statt der Knoten-Chord.
+- Das Terrain (Eingabefeld und Terrain-Hash) bleibt unberuehrt.
+
+Aufruf: `node poc/world/verify_river_carve.js` (Seed 7, 512/1024, ca. 8 s,
+Marker `RIVER_CARVE_OK`). Neue P2-Checks: Radius aus Chunks (69/138/207 m,
+Default 138 m), Falloff monoton und stark nahe dem Kern, Radiusbereich
+69-207 m pro Fall, keine NaN/Inf, Bett-Fehler +/-0,01 m, Determinismus.
+
+| Fall | Kanten (gewaehlt/gesamt) | Korridor-Zellen | Kern-Zellen | Schnitt-Zellen | Bett-Fehler | max. Schnitt | Carve-Hash | Terrain-Hash | Carve |
+|---|---:|---:|---:|---:|---:|---:|---|---|---:|
+| 512 | 8342 / 19279 | 53129 | 34099 | 44076 | 0,000000 m | 237,08 m | `3be40137` | `90868d27` | 52 ms |
+| 1024 | 35269 / 77233 | 357108 | 173826 | 320617 | 0,000000 m | 177,34 m | `0ea111b4` | `93d449fd` | 265 ms |
+
+Die M4-Carve-Hashes (`f3e247e7`/`cb3d2623`) sind damit historisch; die
+M4-Tabelle bleibt als Vorher-Stand stehen. Keine Screenshots, keine
+Volllsuite, keine Aenderung an `terrain.js`/`aoi.js`/`app.js`/`index.html`
+oder `river/core.js`/`river/profile.js`/`river/topology.js`/`river/water.js`.
+
+## M5: Wasserflaeche aus Geometrie und Profil (hydrology-rebuild)
+
+`river/water.js` (Browser `window.WORLD_RIVER_WATER`, Node `module.exports`)
+nimmt die Core-Geometrie (`riverPoints`/`riverPointOffsets`), die M2-Profile
+sowie Grid und `res` und erzeugt ein **neues** Wasser-Raster. Geometrie,
+Profile und Terrain bleiben unveraendert und byte-identisch.
+
+- **Flache Sohle/Spiegel**: Pro Kante wird die Profil-Drop in Abschnitte
+  `ceil(drop / 0.08) + 1` (Cap 16384) geteilt. Jeder Abschnitt hat eine
+  konstante `waterSurface` (erster = Knotenhoehe Quelle, letzter =
+  Knotenhoehe Muendung). Die Stufe zwischen zwei Abschnitten ist
+  `<= 0.08 m`; innerhalb eines Abschnitts ist die Varianz `0`.
+- **Wasserfelder**: `waterBand` (Uint8, `coverage >= 0.5`), `waterCoverage`
+  (Float32, Smoothstep-AA ueber `AA_PX = 2`), `waterWet` (Uint8, Feuchte
+  inaktiver Kanten), `waterSurface` (Float32, `-1` ausserhalb), `shallow`
+  (Tiefe `<= 0.6 m`), `shore` (AA-Rand ausserhalb des Bandes).
+- **Mindestbreite**: `waterBandHalf = max(1.0 px, width/2)`, also
+  mindestens 2 px Bandbreite. Breite/Tiefe kommen unveraendert aus den
+  Profilen (`width`, `depth`).
+- **Union an Konfluenzen**: Knoten mit mindestens zwei aktiven Zufluessen
+  erhalten einen gemeinsamen Pool (`radius = max(2 px, 2.5 x Bandhalbbreite)`,
+  gleiche Wasserhoehe = `nodeHeights[node]`). Kanten und Pool werden per
+  `max(coverage)` vereinigt; es gibt nur ein `waterSurface`-Feld, daher keine
+  Doppellinien. Die Sohle am Knoten ist fuer alle Arme gleich hoch.
+- **Darstellungsmaske**: `active` (Default alle Kanten) ist nur eine
+  Rastermaske. Aktive Kanten schreiben Wasser, inaktive nur `waterWet`;
+  Geometrie-/Profil-Hashes werden nur durchgereicht. `waterEdge`,
+  `waterSection`, `waterPool` und `waterWetEdge` sind Diagnosefelder.
+- **Determinismus**: keine neue RNG-Nutzung, feste Iterationsreihenfolge,
+  FNV-Hash ueber alle Felder (`waterHash`).
+
+Parameter: `SECTION_DROP_M = 0.08`, `SECTION_MAX = 16384`,
+`RASTER_HALF_MIN_PX = 1.0`, `AA_PX = 2`, `COVERAGE_THRESHOLD = 0.5`,
+`SHALLOW_DEPTH_M = 0.6`, `POOL_RADIUS_FACTOR = 2.5`,
+`POOL_RADIUS_MIN_PX = 2.0`, `TERRAIN_WORLD_METERS = 71000`.
+
+Aufruf: `node poc/world/verify_river_water.js` (Seed 7, 512/1024, ca. 10 s,
+Marker `RIVER_WATER_OK`). Geprueft werden Terrain-Hash, deterministischer
+Wasser-Hash, Feldbereiche, Band/Coverage-Konsistenz, Abschnittsvarianz
+(`<= 1e-6 m^2`), Abschnittsstufe (`<= 0.1 m`), 8er-Konnektivitaet ohne
+isolierte Zellen, Mindestbreite, Konfluenz-Union (gemeinsame Hoehe, flacher
+Pool, jeder Arm im selben 8er-Band) sowie die Maske: aktive Kanten behalten
+Coverage/Oberflaeche, inaktive erzeugen nur Feuchte und nie Wasser.
+
+| Fall | aktiv/gesamt | Band-Zellen | Coverage-Mittel | Feuchte | min. Breite | Konfluenzen | Pool-Zellen | Stufe | Residual | Wasser-Hash | Wasser |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
+| 512 | 8342 / 19279 | 59199 | 0,860 | 70815 | 2,00 px | 1585 | 61010 | 0,0800 m | 0,000060 m | `d80edf7c` | 235 ms |
+| 1024 | 35269 / 77233 | 246361 | 0,863 | 261825 | 2,00 px | 7024 | 270423 | 0,0800 m | 0,000061 m | `a304c171` | 864 ms |
+
+8er-Bandkomponenten: 153 (von 274 aktiven Netzwerken) bei 512, 310 (von 625)
+bei 1024; isolierte Bandzellen `0`, Konfluenzarme in allen Zonen verbunden.
+Terrain-Hashes bleiben `90868d27`/`93d449fd`. Geometrie-/Profil-Hashes:
+`e4191f43`/`fbf0e2fa` (512), `cb02e932`/`45c57de6` (1024). Die
+Knotenwasserhoehe der Profile weicht um `<= 0,0007 m` von `nodeHeights` ab
+(bestehende M2-Clampung); der Pool nutzt `nodeHeights`, die Pruefung erlaubt
+diese Sub-Millimeter-Abweichung. `shallow = 0`, weil die Profiltiefe
+(`0.4 * width^0.65`) fuer alle Kanten `> 0.6 m` ist.
+
+## M6-A: Globales v2-Flusssystem, AOI/Chunk als Sampler (hydrology-rebuild)
+
+Variante A: Das v2-Modell wird **einmal pro Terrain/Seed/Res** berechnet und
+am Terrain gecacht (`terrain.riverSystem`, `terrain.riverSystemKey`). Die
+Reihenfolge ist `core -> topology -> profile -> carve -> water`; jede Stufe
+liest die Ausgabe der vorigen. `terrain.js` exponiert
+`buildRiverSystem(terrain, { reliefMeters })` und
+`ensureRiverSystem(...)`; die Funktionen aendern keine Terrain-Arrays und
+verwenden nur die bestehenden Module (keine zweite Physik). Der Cache-Key
+enthaelt Seed, Res, Relief, Landschafts-Signatur und Terrain-Hash.
+
+- **Topologie**: `resolveTopology` kompaktiert aktive Kanten; `sourceEdge`
+  bildet sie auf die Terrain-Kanten zurueck, damit Ordnung/Display/Perennial
+  erhalten bleiben. Volumen bleiben knotenbasiert.
+- **AOI v2**: `riverPipeline: 'v2'` (Default) nutzt das globale
+  `carve.height`-Feld als Basis-Hoehe, sammelt Fluesse aus
+  `riverSystem.edges/geometry/profile` und maskiert Wasser/Coverage/Feuchte
+  aus `riverSystem.water` (kein lokales Neu-Rastern der Wasserflaeche).
+  Die Downstream-Felder `drainage/incision/width/order/visible/dry/bed/
+  weight/coreBed/coreMask` werden vom bestehenden AOI-Adapter aus diesen
+  globalen Kanten/Profilen abgeleitet.
+- **Legacy**: `riverPipeline: 'legacy'` (Query `?riverpipeline=legacy`,
+  Preset-Feld in `app.js`) behaelt den bisherigen AOI-Pfad unveraendert fuer
+  Tests. Die frueheren Fluessregler (`riverZone`, `riverCoreMin/Max`,
+  `riverProfileDrop`, `riverNodeExclusion`, `riverGate`) bleiben nur als
+  Preset-/State-Felder erhalten und werden in der UI nicht mehr angeboten;
+  das Ausblenden aendert den Cache-Key nicht.
+- **Status**: Seed 7, Radius 2, Relief 1200 m.
+
+| Res | System-Hash | Topo | Geometry | Profile | Carve | Water | uphill | crossings | isolierte Wasserzellen |
+|---|---|---|---:|---:|---|---:|---:|---:|---:|
+| 512 | `6bd9448d` | `d0559035` | `602818d9` | `9793ca2a` | `35e3d9cf` | `5ecfdb89` | 0 | 0 | 0 |
+| 1024 | `209db039` | `b784dc8f` | `2c7d871c` | `b33cbf9a` | `19bfb8f8` | `67efb3b1` | 0 | 0 | 0 |
+
+Sinuositaet (alle Kanten): `1.2483` bei 512 und `1.2325` bei 1024; gegen die
+M0/M1-Baseline (`1.257`/`1.272`) sind das `-0,7 %` bzw. `-3,1 %`, innerhalb
+der geforderten +/-8 %. Doppellinien/leere Betten: globale Wasserflaeche ist
+eine Union pro Konfluenz, `bandIsolatedCells = 0`.
+
+Hash-Drift legacy -> v2 (AOI neutral, Seed 7, 512/1024):
+`3b09cf4f -> 3b09cf4f` (512, identisch) und `65e3108c -> fdc90d6e` (1024).
+Terrain-Hashes bleiben `90868d27`/`93d449fd`.
+
+Aufruf: `node poc/world/verify_aoi.js` (Default v2 fuer den Quick-Pfad) und
+`node poc/world/verify_aoi.js --quick=water` (ca. 13 s, `QUICK_OK`). Die
+bestehenden AOI-Regressionsfaelle laufen explizit mit
+`riverPipeline: 'legacy'`; die v2-Checks pruefen Default, System-Hash,
+`uphill = 0`, `crossings = 0`, isolierte Wasserzellen `0` und Sinuositaet.
+
+## M6-B: Volle Maender-Amplitude, Konfliktloesung nur ueber M3 (hydrology-rebuild)
+
+Die aus `terrain.js` mitkopierte Amplituden-Kaskade ist aus
+`river/core.js` entfernt: kein Konfluenz-Taper, keine Konflikt-Daempfung,
+keine `amplitudeFactor`-Reduktion mehr. `writeMeanderEdge` schreibt die volle
+Zielamplitude (`meanderAmplitudeRatio(target) * chord`); Konflikte loest
+ausschliesslich die M3-Topologie (`river/topology.js`) auf Chord-Ebene, bevor
+die Geometrie entsteht. Nicht mehr erzeugt werden `envelope`,
+`confluenceZones`, `clearance`, `crossings`/`minClearance`/`conflict*` sowie die
+nur dafuer benoetigten Segment-Distanz-Helfer. `amplitudeFactor` bleibt als
+Diagnosefeld erhalten und ist jetzt konstant `1`. Konfluenz-Naeherungsmetriken
+(`confluenceApproach*`, `confluenceNear*`) bleiben reine Messungen.
+
+`verify_river_core.js` prueft Zielverhalten statt Byte-Identitaet: Es laeuft auf
+dem Topologie-bereinigten Kantensatz (Produktionspfad `core -> topology -> ...`),
+zweimal pro Res fuer Determinismus, und vergleicht gegen die M6-A-Baseline
+derselben Kanten.
+
+| Res | Terrain-Hash | Geometry (M6-B) | Sinuositaet M6-A -> M6-B | eff. Amplitude | straightShare |
+|---|---|---|---|---|---|
+| 512 | `90868d27` | `75d4452b` | `1.248283 -> 1.253653` (+0,43 %) | `0.643117 -> 1.000000` | `0.592614 -> 0.000000` |
+| 1024 | `93d449fd` | `48ed7c4a` | `1.232465 -> 1.258037` (+2,07 %) | `0.634947 -> 1.000000` | `0.592353 -> 0.000000` |
+
+`straightShare` = Anteil Kanten mit effektiver Amplitude `< 50 %`; effektive
+Amplitude = `|amplitude| / (meanderAmplitudeRatio(target) * chord)`. Die
+Geometrie-Hashes aus M6-A (`602818d9`/`2c7d871c`) sind damit historisch; die
+abgeleiteten System-/Profil-/Carve-/Water-Hashes aendern sich entsprechend, die
+Terrain-Hashes bleiben unveraendert. Aufruf: `node poc/world/verify_river_core.js`
+(ca. 9 s, Marker `RIVER_CORE_V2_OK`).
+
 ## Dateien
 
 - `index.html`, `app.js`: eine Seite mit Seed, Auflösung (512²/1024²),
@@ -4105,3 +4467,41 @@ Rinnen aendern sich.
 
 
 
+
+## P1 - Sauberes Default-Preset `v2` (2026-11-28)
+
+### Umfang
+
+- Neues AOI-Preset `v2` in `app.js`, `AOI_PRESET_DEFAULT = 'v2'`.
+  `ruhig` bleibt unveraendert waehlbar.
+- Werte: microrelief 0,45; structure 1,0; erosion 1,0; iters 10;
+  riverDepth 0,15; hardness 0; sediment 2,5; talus 0,45; deposition 0,05;
+  smooth 0,55/R3; valley 0,55; density 2/2,4; cutoff 12; riverWidth 1;
+  fbm 0,38; ridge 1,0; valleyStrength 0,34; billow 0; warp 0,18;
+  riverProfile true; riverZone 8; riverCoreMin 1; riverCoreMax 3;
+  riverGate liang-barsky; riverNodeExclusion 6; riverProfileDrop 0,05.
+  `riverDepthMax` bleibt beim bisherigen Fallback 9.
+- Struktur/Erosion bewusst 1,0 wie Neutral, weil das den guten
+  Flussverlauf liefert. Keine Aenderung an `aoi.js`, `terrain.js`,
+  `river/*`, der `verify_aoi.js`-Logik und keine neuen Parameter.
+- `index.html`: `v2` als ausgewaehlte Option, `ruhig` weiter waehlbar;
+  Query `?aoipreset=ruhig|neutral|v2`.
+
+### Verifikation
+
+- `node --check poc/world/app.js`: OK, kein BOM in `app.js`,
+  `index.html`, `README.md`.
+- `node poc/world/verify_aoi.js --quick=water` (ca. 11,5 s):
+  **QUICK_FAIL 1**. Einziger Fehlschlag: `quick v2 crossings 0`
+  (`quickSystem.geometry` ist `undefined`). `verify_aoi.js` laedt nur
+  `terrain.js`, `climate.js` und `aoi.js`, nicht `app.js`; der
+  Fehlschlag kann daher nicht aus diesem Preset-Schritt stammen.
+  Alle uebrigen Water-Checks (w5-Dichte, trockene Rinnen, Bandbreiten,
+  W5-Kreuzungen 0/0/0) sind PASS.
+
+### Offene Punkte
+
+- `--quick=water` ist wegen des bestehenden `quick v2 crossings`-Checks
+  nicht gruen; nicht in P1 behoben (Non-Goal: keine Verifier-Logik).
+- P1 ist ein Preset-/Default-Schritt, kein M2-/M3-Nachweis.
+- Keine Screenshots, keine Volllsuite.

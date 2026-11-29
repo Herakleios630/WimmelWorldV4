@@ -147,6 +147,17 @@
     ? require('./continent.js')
     : (root.WORLD_CONTINENT || root.ContinentStep1);
   const nodesApi = isNode ? require('./nodes.js') : root.WORLD_NODES;
+  const riverCoreApi = isNode
+    ? require('./river/core.js') : root.WORLD_RIVER_CORE;
+  const riverTopoApi = isNode
+    ? require('./river/topology.js') : root.WORLD_RIVER_TOPO;
+  const riverProfileApi = isNode
+    ? require('./river/profile.js') : root.WORLD_RIVER_PROFILE;
+  const riverCarveApi = isNode
+    ? require('./river/carve.js') : root.WORLD_RIVER_CARVE;
+  const riverWaterApi = isNode
+    ? require('./river/water.js') : root.WORLD_RIVER_WATER;
+  const RIVER_SYSTEM_RELIEF_M = 1200;
 
   function mulberry32(a) {
     return function () {
@@ -2708,6 +2719,140 @@
     };
   }
 
+  function riverSystemHash(text) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i) & 0xff;
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  }
+
+  // Global v2 river model: core -> topology -> profile -> carve -> water.
+  // Built once per terrain/res/relief and cached on `terrain.riverSystem`.
+  // Never mutates terrain input arrays.
+  function buildRiverSystem(terrain, options) {
+    if (!terrain || !terrain.nodes || !terrain.rivers) return null;
+    const opts = options || {};
+    const relief = opts.reliefMeters > 0 ? opts.reliefMeters
+      : RIVER_SYSTEM_RELIEF_M;
+    const key = terrain.seed + ':' + terrain.res + ':' + relief + ':'
+      + (terrain.paramSignature || '') + ':' + (terrain.hash || '');
+    if (terrain.riverSystem && terrain.riverSystemKey === key) {
+      return terrain.riverSystem;
+    }
+    if (!riverCoreApi || !riverTopoApi || !riverProfileApi
+      || !riverCarveApi || !riverWaterApi) return null;
+
+    const topology = riverTopoApi.resolveTopology({
+      nodes: terrain.nodes,
+      rivers: terrain.rivers,
+      volumes: terrain.volumes,
+      order: terrain.riverOrder || null,
+      minDistance: opts.minDistance,
+    });
+    const edges = topology.edges;
+    const flow = topology.flow;
+    const sourceEdge = topology.sourceEdge;
+    const edgeCount = edges.length;
+    const order = new Uint8Array(edgeCount);
+    const perennial = new Uint8Array(edgeCount);
+    const display = new Uint8Array(edgeCount);
+    const waterActive = new Uint8Array(edgeCount);
+    for (let e = 0; e < edgeCount; e++) {
+      const src = sourceEdge[e];
+      order[e] = terrain.riverOrder ? terrain.riverOrder[src] || 1 : 1;
+      perennial[e] = terrain.riverPerennial ? terrain.riverPerennial[src] : 0;
+      display[e] = terrain.riverDisplay ? terrain.riverDisplay[src] : 0;
+      waterActive[e] = perennial[e] || display[e] ? 1 : 0;
+    }
+
+    const res = terrain.res;
+    const geometry = riverCoreApi.buildRiverGeometry(terrain.nodes, edges,
+      terrain.volumes, terrain.seed, res,
+      terrain.landscape ? terrain.landscape.mainRiverThreshold : 8);
+
+    const nodeHeights = new Float64Array(terrain.nodes.length);
+    for (let i = 0; i < nodeHeights.length; i++) {
+      nodeHeights[i] = terrain.height[i] * relief;
+    }
+    const profile = riverProfileApi.buildRiverProfiles({
+      nodes: terrain.nodes,
+      rivers: edges,
+      volumes: terrain.volumes,
+      riverPoints: geometry.points,
+      riverPointOffsets: geometry.offsets,
+      riverMeanderSegments: geometry.segments,
+      riverOrder: order,
+      nodeHeights: nodeHeights,
+      res: res,
+    });
+    const sourceHeights = new Float32Array(res * res);
+    for (let i = 0; i < sourceHeights.length; i++) {
+      sourceHeights[i] = terrain.heightGrid[i] * relief;
+    }
+    const carve = riverCarveApi.carveHeights({
+      heights: sourceHeights,
+      res: res,
+      nodes: terrain.nodes,
+      geometry: { points: geometry.points, offsets: geometry.offsets },
+      profiles: profile.profiles,
+      perennial: perennial,
+      display: display,
+      worldMpp: TERRAIN_WORLD_METERS / res,
+    });
+    const water = riverWaterApi.buildRiverWater({
+      res: res,
+      nodes: terrain.nodes,
+      rivers: edges,
+      profileResult: profile,
+      riverPoints: geometry.points,
+      riverPointOffsets: geometry.offsets,
+      nodeHeights: profile.nodeHeights,
+      active: waterActive,
+      worldMpp: TERRAIN_WORLD_METERS / res,
+    });
+    const system = {
+      pipeline: 'v2',
+      reliefMeters: relief,
+      key: key,
+      nodes: terrain.nodes,
+      edges: edges,
+      sourceEdge: sourceEdge,
+      flow: flow,
+      order: order,
+      perennial: perennial,
+      display: display,
+      waterActive: waterActive,
+      geometry: geometry,
+      profile: profile,
+      carve: carve,
+      water: water,
+      topology: topology,
+      topologyHash: topology.topologyHash,
+      geometryHash: geometry.geometryHash,
+      profileHash: profile.profileHash,
+      carveHash: carve.hash,
+      waterHash: water.waterHash,
+      hash: riverSystemHash(topology.topologyHash + ':' + geometry.geometryHash
+        + ':' + profile.profileHash + ':' + carve.hash + ':' + water.waterHash),
+    };
+    terrain.riverSystem = system;
+    terrain.riverSystemKey = key;
+    return system;
+  }
+
+  function ensureRiverSystem(terrain, options) {
+    if (terrain && terrain.riverSystem) {
+      const relief = options && options.reliefMeters > 0
+        ? options.reliefMeters : RIVER_SYSTEM_RELIEF_M;
+      const key = terrain.seed + ':' + terrain.res + ':' + relief + ':'
+        + (terrain.paramSignature || '') + ':' + (terrain.hash || '');
+      if (terrain.riverSystemKey === key) return terrain.riverSystem;
+    }
+    return buildRiverSystem(terrain, options);
+  }
+
   function buildTerrain(options) {
     const gen = buildTerrainGen(options);
     let step = gen.next();
@@ -2735,5 +2880,8 @@
     landscapeKey: landscapeKey,
     mountainThresholdFor: mountainThresholdFor,
     applyRiverDrainage: applyRiverDrainage,
+    buildRiverSystem: buildRiverSystem,
+    ensureRiverSystem: ensureRiverSystem,
+    riverSystemReliefMeters: RIVER_SYSTEM_RELIEF_M,
   };
 });
