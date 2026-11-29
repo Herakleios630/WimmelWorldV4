@@ -198,6 +198,9 @@ function applySectionMeta(meta) {
   TERRAIN.meta = meta || null;
   TERRAIN.sizeM = meta && meta.sizeM > 0 ? meta.sizeM : WORLD;
   TERRAIN.waterLevel = meta && typeof meta.waterLevel === "number" ? meta.waterLevel : 0;
+  const relief = meta && isFinite(meta.max - meta.min) ? Math.max(5, meta.max - meta.min) : 80;
+  TERRAIN.scale = Math.min(500, Math.max(5, Math.round(relief)));
+  setVal("terrainscale", TERRAIN.scale);
   TERRAIN.waterMask = null;
   if (meta && meta.waterMask) {
     const src = typeof meta.waterMask === "string" ? meta.waterMask : meta.waterMask.data;
@@ -265,8 +268,9 @@ function applySection(name) {
       setTerrainMsg("Sektion " + name + ": keine RiverLine - Auto-Tal");
     }
   })).catch((err) => {
+    S.polylines = [];
     generateTerrain();
-    setTerrainMsg("Sektion-Fehler: " + err.message + " - Fallback");
+    setTerrainMsg("Sektion-Fehler: " + err.message + " - HTTP-Server noetig: python -m http.server 8768 --directory poc");
     readControls();
     render();
   });

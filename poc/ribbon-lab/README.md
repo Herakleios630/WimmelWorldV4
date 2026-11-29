@@ -123,6 +123,12 @@ Auto-Tal), `view=height` und die Sektionsparameter (`a0/lam/T0/wmin/wmax`).
 Die bestehende Aue (chi, isotones W, softCaps) bleibt unveraendert; Wasser
 wird nur dargestellt, nicht modelliert.
 
+Die Hoehenskala (`terrainscale`) wird je Sektion aus `min/max` gesetzt
+(Gebirge ~208 m, Ebene ~12 m, Delta ~74 m); der Regler ist nur Override.
+`?section` braucht den HTTP-Server; ohne Server faellt der POC nicht mehr
+still aufs alte Terrain zurueck, sondern meldet den Fehler und leert die
+RiverLine.
+
 ## Abnahme / Checks
 
 - `node --check lab.js river.js render.js brush.js tools/export_sections.js`
