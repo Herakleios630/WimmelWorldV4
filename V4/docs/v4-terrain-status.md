@@ -210,6 +210,26 @@ Offen / als Nächstes:
   mud 49539/gravel 849/snow 0/water 34893`; AOI 968 ms, Chunk 18 ms.
   Overlap height 6,0e-7/1,7e-6, coverage/band/level 0, Depth max 4,5e-5 m,
   Material 15/342 Zellen (Klassifikationskante). `verify_render` RENDER_OK.
-- Screenshots: `poc/world-v2/shots/w2_tile_detail_1km.png` und
-  `w2_tile_chunks_3x3.png`. Offen: bekannte `CARVE_FAIL 2`-Cross-Section-
-  Gates (nicht Teil dieser Layer-Aenderung).
+- Screenshots: `poc/world-v2/shots/w2_merged_detail_1km.png` und
+  `w2_merged_chunks_3x3.png`.
+
+## R4: POC-Cross-Section in N4/N6b (2026-11-29)
+
+- `poc/world-v2/river/carve.js` ist auf das ribbon-lab-`targetAt`-Modell
+  umgestellt: pro Zelle laterale Distanz zum naechsten Centerline-Segment,
+  kontinuierliche Querschnittsfunktion statt gesweeptem Mesh. Kanal/Bank
+  cut-first `min(base, W-depth)`, Bank linear, Aue-Trend aus
+  `floodplainGrade`, lokales Levee/Backswamp innerhalb `bankOuter..aueOuter`,
+  SoftCaps nur Aue (`Cmax 3.5 m`, `Fmax 0.7 m`), Wall/Falloff C² auf Basis.
+- Damit entfallen Normal-/Ribbon-Fehler; Mehrfach-Edges ueber naechste Distanz
+  mit 0.75-px-Union und Breiten-Max.
+- `verify_n4` `N4_OK` (orderBad 0, fBad 0, max 0.001 m; Kink-Ring 0.200 m
+  Levee, Arm-Wall-Step 0.0666 m; 512/1024 Carve 595-822 ms, gesamt ~21 s).
+  `verify_detail` `N6B_OK`: echte Normale-Cross-Section
+  `bed 42.413 < bank 42.437 < flood 42.789 < wall 50.557 m`, `CARVE_FAIL`
+  entfaellt; AOI 1 km² 752-805 ms; A/B 7.9e-7 m, A/C 4.8e-6 m; Chunk 1:1,
+  Aue-Overlap 0. `verify_n5` `N5_OK`, `verify_render` `RENDER_OK`.
+- Shots `w2_merged_detail_1km.png`/`w2_merged_chunks_3x3.png` geprueft:
+  keine Ufer-Finnen, Aue/Levee/Backswamp, Wasser-Tiles, durchgehende
+  Chunk-Grenzen. Offen: 69-m-Raster blockig; N4-Synthetik toleriert 0.2 m
+  Wall-Abfall zur tieferen Basis.

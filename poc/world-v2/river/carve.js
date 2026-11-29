@@ -15,12 +15,8 @@
   const FNV_OFFSET = 0x811c9dc5;
   const FNV_PRIME = 0x01000193;
   const ZONE = { NONE: 0, CORE: 1, BANK: 2, FLOODPLAIN: 3, WALL: 4 };
-  const LAT = 15;
-  const BAND_ZONE = [
-    ZONE.WALL, ZONE.WALL, ZONE.WALL, ZONE.WALL,
-    ZONE.FLOODPLAIN, ZONE.BANK, ZONE.CORE, ZONE.CORE, ZONE.BANK,
-    ZONE.FLOODPLAIN, ZONE.WALL, ZONE.WALL, ZONE.WALL, ZONE.WALL,
-  ];
+  const CROSS_VERTICES = 15;
+  const CROSS_TRIANGLES = 28;
 
   const DEFAULTS = {
     worldMeters: 71000,
@@ -33,12 +29,21 @@
     sStepMinM: 0.5,
     sStepMaxM: 2,
     taperM: 5,
+    cMaxAue: 3.5,
+    fMaxAue: 0.7,
+    softK: 1.5,
   };
 
   function hashNumber(hash, value, scale) {
     hash ^= Math.round(value * scale) & 0xffffffff;
     hash = Math.imul(hash, FNV_PRIME);
     return hash >>> 0;
+  }
+
+  function clamp01(value) {
+    if (value < 0) return 0;
+    if (value > 1) return 1;
+    return value;
   }
 
   function sampleBilinear(field, res, x, y) {
@@ -60,6 +65,30 @@
     if (!(t > 0)) return 0;
     if (t >= 1) return 1;
     return t * t * (3 - 2 * t);
+  }
+
+  function smoother5(t) {
+    t = clamp01(t);
+    return t * t * t * (t * (t * 6 - 15) + 10);
+  }
+
+  function softPlus0(z, k) {
+    const t = z / k;
+    if (t > 20) return z;
+    if (t < -20) return 0;
+    return k * Math.log1p(Math.exp(t)) - k * Math.LN2;
+  }
+
+  function softClamp(x, lo, hi, k) {
+    if (hi <= lo) return lo;
+    if (x < lo) return lo - softPlus0(lo - x, k);
+    if (x > hi) return hi + softPlus0(x - hi, k);
+    return x;
+  }
+
+  function peakShape(t) {
+    const s = Math.sin(Math.PI * clamp01(t));
+    return s * s * (1.5 - 0.5 * s);
   }
 
   function valueAt(pa, pb, edge, key, t) {
@@ -91,7 +120,7 @@
       const after = k + 2 < n ? points[k + 2] : { x: 2 * b.x - a.x, y: 2 * b.y - a.y };
       const chordM = Math.hypot(b.x - a.x, b.y - a.y) * mpp;
       let sub = Math.ceil(chordM / ds);
-      if (!(sub >= 4)) sub = 4;
+      if (sub < 1) sub = 1;
       else if (sub > 32) sub = 32;
       const d01 = Math.sqrt(Math.max(1e-9, Math.hypot(a.x - before.x, a.y - before.y)));
       const d12 = Math.sqrt(Math.max(1e-9, Math.hypot(b.x - a.x, b.y - a.y)));
@@ -144,10 +173,6 @@
       nx[i] = -ty[i];
       ny[i] = tx[i];
     }
-    const sharpArc = [];
-    for (let i = 1; i < count - 1; i++) {
-      if (tx[i - 1] * tx[i] + ty[i - 1] * ty[i] < 0.5) sharpArc.push(cum[i]);
-    }
     const W = new Float64Array(count);
     const depth = new Float64Array(count);
     const width = new Float64Array(count);
@@ -193,7 +218,7 @@
       bankHeight: bankHeight, floodplainWidth: floodplainWidth,
       grade: grade, wallWidth: wallWidth, coreHalf: coreHalf,
       bankOuter: bankOuter, aueOuter: aueOuter, influence: influence,
-      count: count, total: total, radiusMax: radiusMax, sharpArc: sharpArc,
+      count: count, total: total, radiusMax: radiusMax,
       minX: minX, minY: minY, maxX: maxX, maxY: maxY,
     };
   }
@@ -209,19 +234,17 @@
     const rowY = new Float32Array(nRows);
     const rowNX = new Float32Array(nRows);
     const rowNY = new Float32Array(nRows);
-    const rowOff = new Float32Array(nRows * LAT);
-    const rowH = new Float32Array(nRows * LAT);
-    const rowNearEnd = new Uint8Array(nRows);
-    const rowAue = new Float32Array(nRows);
+    const rowW = new Float32Array(nRows);
+    const rowDepth = new Float32Array(nRows);
+    const rowBankH = new Float32Array(nRows);
+    const rowGrade = new Float32Array(nRows);
+    const rowCoreHalf = new Float32Array(nRows);
+    const rowBankOuter = new Float32Array(nRows);
+    const rowAueOuter = new Float32Array(nRows);
+    const rowWallW = new Float32Array(nRows);
     const rowInfl = new Float32Array(nRows);
-    const rowAueH = new Float32Array(nRows);
     const rowTaper = new Float32Array(nRows);
-    const rowF = new Float32Array(nRows * LAT);
-    const rowHa = new Float32Array(nRows * LAT);
-    const rowVX = new Float32Array(nRows * LAT);
-    const rowVY = new Float32Array(nRows * LAT);
-    const invScale = 1 / scale;
-    const invMpp = 1 / mpp;
+    const rowArcM = new Float32Array(nRows);
     let k = 0;
     for (let r = 0; r < nRows; r++) {
       const sp = totalPx * (r / (nRows - 1));
@@ -242,108 +265,72 @@
         nx = 0;
         ny = 1;
       }
-      const W = line.W[k] + (line.W[k + 1] - line.W[k]) * t;
-      const depth = line.depth[k] + (line.depth[k + 1] - line.depth[k]) * t;
-      const bankHeight = line.bankHeight[k] + (line.bankHeight[k + 1] - line.bankHeight[k]) * t;
-      const grade = line.grade[k] + (line.grade[k + 1] - line.grade[k]) * t;
-      const ch = line.coreHalf[k] + (line.coreHalf[k + 1] - line.coreHalf[k]) * t;
-      const bank = line.bankOuter[k] + (line.bankOuter[k + 1] - line.bankOuter[k]) * t;
-      const aue = line.aueOuter[k] + (line.aueOuter[k + 1] - line.aueOuter[k]) * t;
-      const infl = line.influence[k] + (line.influence[k + 1] - line.influence[k]) * t;
-      const fpHalf = aue - bank;
-      const bed = (W - depth) * invScale;
-      const bankH = (W - depth + bankHeight) * invScale;
-      const aueH = (W - depth + bankHeight + grade * fpHalf) * invScale;
       const sM = sp * mpp;
       let taper = 1;
       if (startFree) taper *= smoothstep(sM / taperM);
       if (endFree) taper *= smoothstep((totalM - sM) / taperM);
       if (taper > 1) taper = 1;
-      rowNearEnd[r] = sM < taperM || totalM - sM < taperM ? 1 : 0;
-      const wallSpan = infl - aue;
-      const o = rowOff;
-      const base = r * LAT;
-      o[base] = -infl;
-      o[base + 1] = -(aue + 0.75 * wallSpan);
-      o[base + 2] = -(aue + 0.5 * wallSpan);
-      o[base + 3] = -(aue + 0.25 * wallSpan);
-      o[base + 4] = -aue;
-      o[base + 5] = -bank;
-      o[base + 6] = -ch;
-      o[base + 7] = 0;
-      o[base + 8] = ch;
-      o[base + 9] = bank;
-      o[base + 10] = aue;
-      o[base + 11] = aue + 0.25 * wallSpan;
-      o[base + 12] = aue + 0.5 * wallSpan;
-      o[base + 13] = aue + 0.75 * wallSpan;
-      o[base + 14] = infl;
-      const h = rowH;
-      h[base] = aueH;
-      h[base + 1] = aueH;
-      h[base + 2] = aueH;
-      h[base + 3] = aueH;
-      h[base + 4] = aueH;
-      h[base + 5] = bankH;
-      h[base + 6] = bed;
-      h[base + 7] = bed;
-      h[base + 8] = bed;
-      h[base + 9] = bankH;
-      h[base + 10] = aueH;
-      h[base + 11] = aueH;
-      h[base + 12] = aueH;
-      h[base + 13] = aueH;
-      h[base + 14] = aueH;
-      const fa = rowF;
-      fa[base] = 1;
-      fa[base + 1] = 0.75;
-      fa[base + 2] = 0.5;
-      fa[base + 3] = 0.25;
-      fa[base + 4] = 0;
-      fa[base + 5] = 0;
-      fa[base + 6] = 0;
-      fa[base + 7] = 0;
-      fa[base + 8] = 0;
-      fa[base + 9] = 0;
-      fa[base + 10] = 0;
-      fa[base + 11] = 0.25;
-      fa[base + 12] = 0.5;
-      fa[base + 13] = 0.75;
-      fa[base + 14] = 1;
-      for (let j = 0; j < LAT; j++) rowHa[base + j] = aueH;
-      rowAue[r] = aue;
-      rowInfl[r] = infl;
-      rowAueH[r] = aueH;
-      rowTaper[r] = taper;
-      for (let j = 0; j < LAT; j++) {
-        const offPx = o[base + j] * invMpp;
-        rowVX[base + j] = x + nx * offPx;
-        rowVY[base + j] = y + ny * offPx;
-      }
       rowX[r] = x;
       rowY[r] = y;
       rowNX[r] = nx;
       rowNY[r] = ny;
+      rowW[r] = line.W[k] + (line.W[k + 1] - line.W[k]) * t;
+      rowDepth[r] = line.depth[k] + (line.depth[k + 1] - line.depth[k]) * t;
+      rowBankH[r] = line.bankHeight[k] + (line.bankHeight[k + 1] - line.bankHeight[k]) * t;
+      rowGrade[r] = line.grade[k] + (line.grade[k + 1] - line.grade[k]) * t;
+      rowCoreHalf[r] = line.coreHalf[k] + (line.coreHalf[k + 1] - line.coreHalf[k]) * t;
+      rowBankOuter[r] = line.bankOuter[k] + (line.bankOuter[k + 1] - line.bankOuter[k]) * t;
+      rowAueOuter[r] = line.aueOuter[k] + (line.aueOuter[k + 1] - line.aueOuter[k]) * t;
+      rowWallW[r] = line.wallWidth[k] + (line.wallWidth[k + 1] - line.wallWidth[k]) * t;
+      rowInfl[r] = line.influence[k] + (line.influence[k + 1] - line.influence[k]) * t;
+      rowTaper[r] = taper;
+      rowArcM[r] = sM;
     }
     return {
       nRows: nRows, rowX: rowX, rowY: rowY, rowNX: rowNX, rowNY: rowNY,
-      rowOff: rowOff, rowH: rowH, rowNearEnd: rowNearEnd,
-      rowAue: rowAue, rowInfl: rowInfl, rowAueH: rowAueH, rowTaper: rowTaper,
-      rowF: rowF, rowHa: rowHa, rowVX: rowVX, rowVY: rowVY, totalM: totalM,
+      rowW: rowW, rowDepth: rowDepth, rowBankH: rowBankH, rowGrade: rowGrade,
+      rowCoreHalf: rowCoreHalf, rowBankOuter: rowBankOuter,
+      rowAueOuter: rowAueOuter, rowWallW: rowWallW, rowInfl: rowInfl,
+      rowTaper: rowTaper, rowArcM: rowArcM, totalM: totalM,
     };
   }
 
-  function triBary(px, py, ax, ay, bx, by, cx, cy, out) {
-    const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-    if (!(Math.abs(d) > 1e-12)) return false;
-    const l0 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / d;
-    const l1 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / d;
-    const l2 = 1 - l0 - l1;
-    if (l0 < -1e-7 || l1 < -1e-7 || l2 < -1e-7) return false;
-    out[0] = l0;
-    out[1] = l1;
-    out[2] = l2;
-    return true;
+  function crossSectionHeight(u, W, depth, bankH, grade, coreHalf, bankOuter, aueOuter,
+    wallW, baseM, cMax, fMax, k) {
+    const bedM = W - depth;
+    if (u <= bankOuter) {
+      let target;
+      if (u <= coreHalf) target = bedM;
+      else {
+        const kk = (u - coreHalf) / Math.max(1e-9, bankOuter - coreHalf);
+        target = bedM + bankH * kk;
+      }
+      return target < baseM ? target : baseM;
+    }
+    const aueHalf = Math.max(1e-9, aueOuter - bankOuter);
+    const trend = bedM + bankH + grade * (u - bankOuter);
+    if (u <= aueOuter) {
+      const leveeW = Math.min(aueHalf, Math.max(4, Math.min(16, 0.15 * aueHalf)));
+      const swampW = Math.min(aueHalf, Math.max(5, Math.min(30, 0.25 * aueHalf)));
+      const leveeEnd = bankOuter + leveeW;
+      const swampEnd = Math.min(aueOuter, leveeEnd + swampW);
+      const leveeH = Math.max(0.05, Math.min(1.2, bankH * 0.4));
+      const swampDrop = Math.max(0.02, Math.min(0.45, bankH * 0.2));
+      let target = trend;
+      if (u <= leveeEnd) {
+        const t = (u - bankOuter) / Math.max(1e-6, leveeEnd - bankOuter);
+        target += leveeH * peakShape(t);
+      } else if (u <= swampEnd) {
+        const t = (u - leveeEnd) / Math.max(1e-6, swampEnd - leveeEnd);
+        const dip = smoother5(clamp01(t / 0.25))
+          * (1 - smoother5(clamp01((t - 0.75) / 0.25)));
+        target -= swampDrop * dip;
+      }
+      return softClamp(target, baseM - cMax, trend + fMax, k);
+    }
+    const aueTrend = bedM + bankH + grade * aueHalf;
+    const t = wallW > 1e-9 ? smoother5((u - aueOuter) / wallW) : 1;
+    return aueTrend + (baseM - aueTrend) * t;
   }
 
   function carveRivers(profile, terrain, options) {
@@ -365,12 +352,17 @@
     }
     const mpp = opts.worldMeters / res;
     const scale = opts.verticalScaleMeters;
+    const invScale = 1 / scale;
+    const invMpp = 1 / mpp;
     const minCore = opts.minCorePx / 2;
     const minBank = opts.minBankPx / 2;
     const minFlood = opts.minFloodplainPx;
-    const dsM = Math.min(opts.splineMaxStepM, Math.max(1, mpp));
-    const sStepM = Math.max(opts.sStepMinM, Math.min(opts.sStepMaxM, mpp));
+    const dsM = mpp > 4 ? Math.min(32, mpp) : Math.max(1, Math.min(2, mpp));
+    const sStepM = mpp > 4 ? mpp : Math.max(2, Math.min(2, mpp));
     const taperM = opts.taperM;
+    const cMax = opts.cMaxAue;
+    const fMax = opts.fMaxAue;
+    const softK = opts.softK;
     const src = srcField;
     const height = Float32Array.from(src);
     const zone = new Uint8Array(res * res);
@@ -390,14 +382,15 @@
     const winW = x1 - x0;
     const winArea = winW * (y1 - y0);
     const zoneCode = new Uint8Array(winArea);
-    const claimed = new Uint8Array(winArea);
+    const bestDist = new Float32Array(winArea);
+    const bestH = new Float32Array(winArea);
+    const bestZone = new Uint8Array(winArea);
+    const bestWidth = new Float32Array(winArea);
+    bestDist.fill(Infinity);
     const coverCount = new Uint8Array(winArea);
     const celToken = new Int32Array(winArea);
     celToken.fill(-1);
-    const celH = new Float32Array(winArea);
-    const celZone = new Uint8Array(winArea);
     const nearEnd = new Uint8Array(winArea);
-    const touchBuf = new Int32Array(winArea);
 
     const nodeDegree = new Map();
     for (let e = 0; e < profile.edges.length; e++) {
@@ -460,44 +453,48 @@
       const rowY = rows.rowY;
       const rowNX = rows.rowNX;
       const rowNY = rows.rowNY;
-      const rowOff = rows.rowOff;
-      const rowH = rows.rowH;
-      const rowNearEnd = rows.rowNearEnd;
-      const rowAue = rows.rowAue;
+      const rowW = rows.rowW;
+      const rowDepth = rows.rowDepth;
+      const rowBankH = rows.rowBankH;
+      const rowGrade = rows.rowGrade;
+      const rowCoreHalf = rows.rowCoreHalf;
+      const rowBankOuter = rows.rowBankOuter;
+      const rowAueOuter = rows.rowAueOuter;
+      const rowWallW = rows.rowWallW;
       const rowInfl = rows.rowInfl;
-      const rowAueH = rows.rowAueH;
       const rowTaper = rows.rowTaper;
-      const rowF = rows.rowF;
-      const rowHa = rows.rowHa;
-      const rowVX = rows.rowVX;
-      const rowVY = rows.rowVY;
+      const rowArcM = rows.rowArcM;
+      const totalM = rows.totalM;
       ribbonEdges++;
       ribbonSamples += nRows;
-      ribbonVertices += nRows * LAT;
-      ribbonTriangles += (nRows - 1) * (LAT - 1) * 2;
+      ribbonVertices += nRows * CROSS_VERTICES;
+      ribbonTriangles += (nRows - 1) * CROSS_TRIANGLES;
       const token = e;
-      let touchCount = 0;
-      const bary = new Float64Array(3);
       for (let r = 0; r < nRows - 1; r++) {
-        const b0 = r * LAT;
-        const b1 = (r + 1) * LAT;
+        const ax = rowX[r];
+        const ay = rowY[r];
+        const bx = rowX[r + 1];
+        const by = rowY[r + 1];
+        const segX = bx - ax;
+        const segY = by - ay;
+        const segLen2 = segX * segX + segY * segY;
+        if (!(segLen2 > 1e-12)) continue;
+        const segLenM = Math.sqrt(segLen2) * mpp;
+        const infl = rowInfl[r] > rowInfl[r + 1] ? rowInfl[r] : rowInfl[r + 1];
+        const inflPx = infl * invMpp;
         let minVX = Infinity;
         let minVY = Infinity;
         let maxVX = -Infinity;
         let maxVY = -Infinity;
-        for (let j = 0; j < LAT; j++) {
-          const vx = rowVX[b0 + j];
-          const vy = rowVY[b0 + j];
+        for (let c = 0; c < 4; c++) {
+          const rr = c < 2 ? r : r + 1;
+          const off = (c & 1) === 0 ? -inflPx : inflPx;
+          const vx = rowX[rr] + rowNX[rr] * off;
+          const vy = rowY[rr] + rowNY[rr] * off;
           if (vx < minVX) minVX = vx;
           if (vx > maxVX) maxVX = vx;
           if (vy < minVY) minVY = vy;
           if (vy > maxVY) maxVY = vy;
-          const vx2 = rowVX[b1 + j];
-          const vy2 = rowVY[b1 + j];
-          if (vx2 < minVX) minVX = vx2;
-          if (vx2 > maxVX) maxVX = vx2;
-          if (vy2 < minVY) minVY = vy2;
-          if (vy2 > maxVY) maxVY = vy2;
         }
         const gx0 = Math.max(x0, Math.floor(minVX - 1e-6));
         const gx1 = Math.min(x1 - 1, Math.ceil(maxVX + 1e-6));
@@ -505,103 +502,80 @@
         const gy1 = Math.min(y1 - 1, Math.ceil(maxVY + 1e-6));
         if (gx0 > gx1 || gy0 > gy1) continue;
         for (let gy = gy0; gy <= gy1; gy++) {
-          const dy = gy - rowY[r];
+          const relY = gy - ay;
           const rowBase = (gy - y0) * winW - x0;
           for (let gx = gx0; gx <= gx1; gx++) {
-            const dx = gx - rowX[r];
-            const uM = (dx * rowNX[r] + dy * rowNY[r]) * mpp;
-            let band = 0;
-            while (band < LAT - 2 && uM > rowOff[b0 + band + 1]) band++;
-            if (uM < rowOff[b0] - 1e-9 || uM > rowOff[b0 + LAT - 1] + 1e-9) continue;
-            let found = -1;
-            let foundH = 0;
-            let foundF = 0;
-            let foundHa = 0;
-            for (let attempt = 0; attempt < 3 && found < 0; attempt++) {
-              let b = band + (attempt === 0 ? 0 : (attempt === 1 ? -1 : 1));
-              if (b < 0 || b > LAT - 2) continue;
-              const a0 = b0 + b;
-              const a1 = b0 + b + 1;
-              const c1 = b1 + b + 1;
-              const c0 = b1 + b;
-              const ax = rowVX[a0];
-              const ay = rowVY[a0];
-              const bx = rowVX[a1];
-              const by = rowVY[a1];
-              const cx = rowVX[c1];
-              const cy = rowVY[c1];
-              const ex = rowVX[c0];
-              const ey = rowVY[c0];
-              const ha = rowH[a0];
-              const hb = rowH[a1];
-              const hc = rowH[c1];
-              const he = rowH[c0];
-              let l0 = 0;
-              let l1 = 0;
-              let l2 = 0;
-              let hit = triBary(gx, gy, ax, ay, bx, by, cx, cy, bary);
-              if (hit) {
-                l0 = bary[0];
-                l1 = bary[1];
-                l2 = bary[2];
-                foundH = l0 * ha + l1 * hb + l2 * hc;
-                foundF = l0 * rowF[a0] + l1 * rowF[a1] + l2 * rowF[c1];
-                foundHa = l0 * rowHa[a0] + l1 * rowHa[a1] + l2 * rowHa[c1];
-              } else {
-                hit = triBary(gx, gy, ax, ay, cx, cy, ex, ey, bary);
-                if (hit) {
-                  l0 = bary[0];
-                  l1 = bary[1];
-                  l2 = bary[2];
-                  foundH = l0 * ha + l1 * hc + l2 * he;
-                  foundF = l0 * rowF[a0] + l1 * rowF[c1] + l2 * rowF[c0];
-                  foundHa = l0 * rowHa[a0] + l1 * rowHa[c1] + l2 * rowHa[c0];
-                }
-              }
-              if (hit) found = b;
-            }
-            if (found < 0) continue;
+            const relX = gx - ax;
+            let t = (relX * segX + relY * segY) / segLen2;
+            if (t < 0) t = 0;
+            else if (t > 1) t = 1;
+            const cx = ax + segX * t;
+            const cy = ay + segY * t;
+            const dx = gx - cx;
+            const dy = gy - cy;
+            const dPx = Math.sqrt(dx * dx + dy * dy);
+            const u = dPx * mpp;
+            if (u > infl) continue;
+            const W = rowW[r] + (rowW[r + 1] - rowW[r]) * t;
+            const dep = rowDepth[r] + (rowDepth[r + 1] - rowDepth[r]) * t;
+            const bankH = rowBankH[r] + (rowBankH[r + 1] - rowBankH[r]) * t;
+            const grade = rowGrade[r] + (rowGrade[r + 1] - rowGrade[r]) * t;
+            const coreHalf = rowCoreHalf[r] + (rowCoreHalf[r + 1] - rowCoreHalf[r]) * t;
+            const bankOuter = rowBankOuter[r] + (rowBankOuter[r + 1] - rowBankOuter[r]) * t;
+            const aueOuter = rowAueOuter[r] + (rowAueOuter[r + 1] - rowAueOuter[r]) * t;
+            const wallW = rowWallW[r] + (rowWallW[r + 1] - rowWallW[r]) * t;
+            const taper = 0.5 * (rowTaper[r] + rowTaper[r + 1]);
             const wi = rowBase + gx;
             const gi = gy * res + gx;
-            const baseCell = src[gi];
-            const taper = 0.5 * (rowTaper[r] + rowTaper[r + 1]);
-            const zoneFound = BAND_ZONE[found];
-            let hOut = foundH;
-            if (zoneFound === ZONE.WALL) {
-              let f = foundF;
-              if (f < 0) f = 0;
-              else if (f > 1) f = 1;
-              const aueT = baseCell + (foundHa - baseCell) * taper;
-              hOut = aueT + (baseCell - aueT) * smoothstep(f);
-            } else if (taper < 1) {
-              hOut = baseCell + (foundH - baseCell) * taper;
-            }
-            if (rowNearEnd[r] || rowNearEnd[r + 1]) nearEnd[wi] = 1;
+            const baseM = src[gi] * scale;
+            let hM = crossSectionHeight(u, W, dep, bankH, grade,
+              coreHalf, bankOuter, aueOuter, wallW, baseM, cMax, fMax, softK);
+            if (taper < 1) hM = baseM + (hM - baseM) * taper;
+            const hOut = hM * invScale;
+            let z;
+            if (u <= coreHalf) z = ZONE.CORE;
+            else if (u <= bankOuter) z = ZONE.BANK;
+            else if (u <= aueOuter) z = ZONE.FLOODPLAIN;
+            else z = ZONE.WALL;
+            const sM = rowArcM[r] + segLenM * t;
+            if (sM < taperM || totalM - sM < taperM) nearEnd[wi] = 1;
             if (celToken[wi] !== token) {
               celToken[wi] = token;
-              celH[wi] = hOut;
-              celZone[wi] = zoneFound;
-              touchBuf[touchCount++] = wi;
-            } else if (hOut < celH[wi]) {
-              celH[wi] = hOut;
-              celZone[wi] = zoneFound;
+              if (coverCount[wi] < 255) coverCount[wi]++;
+              if (coverCount[wi] === 2) overlapCells++;
+            }
+            const prevD = bestDist[wi];
+            if (prevD === Infinity) {
+              bestDist[wi] = dPx;
+              bestH[wi] = hOut;
+              bestZone[wi] = z;
+              bestWidth[wi] = rowW[r];
+            } else if (dPx < prevD - 0.75) {
+              bestDist[wi] = dPx;
+              bestH[wi] = hOut;
+              bestZone[wi] = z;
+              bestWidth[wi] = rowW[r];
+            } else if (dPx <= prevD + 0.75) {
+              if (dPx < prevD) bestDist[wi] = dPx;
+              if (hOut < bestH[wi] - 1e-9) {
+                bestH[wi] = hOut;
+                bestZone[wi] = z;
+                bestWidth[wi] = rowW[r];
+              }
             }
           }
         }
       }
-      for (let t = 0; t < touchCount; t++) {
-        const wi = touchBuf[t];
-        if (coverCount[wi] < 255) coverCount[wi]++;
-        if (coverCount[wi] === 2) overlapCells++;
-        const gi = ((wi / winW) | 0) * res + x0 + (wi % winW);
-        if (!claimed[wi]) {
-          claimed[wi] = 1;
-          height[gi] = celH[wi];
-          zoneCode[wi] = celZone[wi];
-        } else if (celH[wi] < height[gi]) {
-          height[gi] = celH[wi];
-          zoneCode[wi] = celZone[wi];
-        }
+    }
+
+    for (let gy = y0; gy < y1; gy++) {
+      let wi = (gy - y0) * winW;
+      const row = gy * res;
+      for (let gx = x0; gx < x1; gx++, wi++) {
+        if (bestDist[wi] === Infinity) continue;
+        const gi = row + gx;
+        height[gi] = bestH[wi];
+        zoneCode[wi] = bestZone[wi];
       }
     }
 
@@ -642,6 +616,8 @@
     let heightSum = 0;
     let heightMin = Infinity;
     let heightMax = -Infinity;
+    let maxCutAue = 0;
+    let maxFillAue = 0;
     const zoneCounts = { core: 0, bank: 0, floodplain: 0, wall: 0 };
     let hash = hydro.hashString(FNV_OFFSET, 'n4c:' + String(profile.profileHash || ''));
     hash = hashNumber(hash, res, 1);
@@ -659,8 +635,13 @@
       const z = zone[i];
       if (z === ZONE.CORE) zoneCounts.core++;
       else if (z === ZONE.BANK) zoneCounts.bank++;
-      else if (z === ZONE.FLOODPLAIN) zoneCounts.floodplain++;
-      else if (z === ZONE.WALL) zoneCounts.wall++;
+      else if (z === ZONE.FLOODPLAIN) {
+        zoneCounts.floodplain++;
+        const cut = (src[i] - v) * scale;
+        if (cut > maxCutAue) maxCutAue = cut;
+        const fill = (v - src[i]) * scale;
+        if (fill > maxFillAue) maxFillAue = fill;
+      } else if (z === ZONE.WALL) zoneCounts.wall++;
     }
     hash = hashNumber(hash, heightSum, 1e6);
     hash = hashNumber(hash, nan, 1);
@@ -673,6 +654,7 @@
     hash = hashNumber(hash, maxFalloffStep, 1e6);
     hash = hashNumber(hash, overlapCells, 1);
     hash = hashNumber(hash, outsideTouched, 1);
+    hash = hashNumber(hash, maxCutAue, 1e6);
 
     return {
       res: res,
@@ -694,6 +676,11 @@
         ribbonSamples: ribbonSamples,
         ribbonVertices: ribbonVertices,
         ribbonTriangles: ribbonTriangles,
+        crossSectionModel: 'nearest-segment',
+        cMaxAueM: cMax,
+        fMaxAueM: fMax,
+        maxCutAueM: maxCutAue,
+        maxFillAueM: maxFillAue,
         falloffWidthMinM: isFinite(falloffMin) ? falloffMin : 0,
         falloffWidthMaxM: falloffMax,
         overlapCells: overlapCells,
@@ -714,6 +701,7 @@
     DEFAULTS: DEFAULTS,
     ZONE: ZONE,
     carveRivers: carveRivers,
+    crossSectionHeight: crossSectionHeight,
     sampleBilinear: sampleBilinear,
   };
 });

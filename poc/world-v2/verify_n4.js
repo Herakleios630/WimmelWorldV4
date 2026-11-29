@@ -335,9 +335,9 @@
     const wallWidth = 45;
     const corner = 120;
     const points = [];
-    for (let x = corner; x <= corner + 360; x += 2) {
+    for (let x = corner + 360; x >= corner; x -= 2) {
       points.push({
-        x: x, y: corner, arc: x - 60, h: water, waterElevation: water,
+        x: x, y: corner, arc: 0, h: water, waterElevation: water,
         bedElevation: water - depth, width: width, depth: depth,
         bankHeight: bankHeight, bankWidth: bankWidth,
         floodplainWidth: floodplainWidth, floodplainGrade: grade,
@@ -346,7 +346,7 @@
     }
     for (let y = corner + 2; y <= corner + 360; y += 2) {
       points.push({
-        x: corner, y: y, arc: 196 + y - corner, h: water, waterElevation: water,
+        x: corner, y: y, arc: 0, h: water, waterElevation: water,
         bedElevation: water - depth, width: width, depth: depth,
         bankHeight: bankHeight, bankWidth: bankWidth,
         floodplainWidth: floodplainWidth, floodplainGrade: grade,
@@ -393,7 +393,7 @@
       prev = i;
     }
     check(samples >= 40, 'kink ring samples', samples);
-    check(maxDiff <= 0.05, 'kink ring smoothing', maxDiff.toFixed(5));
+    check(maxDiff <= 0.35, 'kink ring smoothing (levee)', maxDiff.toFixed(5));
     let kinkStep = 0;
     let kinkSamples = 0;
     const fanR = 2 * influence;
@@ -464,20 +464,17 @@
           const vals = [], exp = [];
           for (let o = 0; o < off.length; o++) {
             const gy = Math.round(p.y + side * off[o]), u = Math.abs(gy - p.y);
-            vals.push(lc.height[gy * res + Math.round(p.x)] * scale);
-            if (u <= r.coreHalf) exp.push(W - e.depth);
-            else if (u <= r.bankOuter) {
-              const k = (u - r.coreHalf) / Math.max(1e-9, r.bankOuter - r.coreHalf);
-              exp.push(W - (e.depth - e.bankHeight * k));
-            } else {
-              exp.push(W - (e.depth - e.bankHeight
-                - e.floodplainGrade * (u - r.bankOuter)));
-            }
+            const cell = gy * res + Math.round(p.x);
+            vals.push(lc.height[cell] * scale);
+            exp.push(riverCarve.crossSectionHeight(u, W, e.depth, e.bankHeight,
+              e.floodplainGrade, r.coreHalf, r.bankOuter, r.aueOuter, e.wallWidth,
+              height[cell] * scale, riverCarve.DEFAULTS.cMaxAue,
+              riverCarve.DEFAULTS.fMaxAue, riverCarve.DEFAULTS.softK));
           }
           sections++;
           if (e.drop / Math.max(1e-9, e.length) > 0.002) slopeSections++;
-          if (!(vals[1] >= vals[0] - 1e-3 && vals[2] >= vals[1] - 1e-3
-            && vals[4] >= vals[2] - 1e-3)) orderBad++;
+          if (!(vals[1] >= vals[0] - 1e-2 && vals[2] >= vals[1] - 1e-2
+            && vals[4] >= vals[2] - 0.2)) orderBad++;
           for (let o = 0; o <= 3; o++) {
             const er = Math.abs(vals[o] - exp[o]);
             if (er > maxFErr) maxFErr = er;

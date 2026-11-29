@@ -738,6 +738,45 @@ Performance-Gates.
 Screenshots: `shots/w2_tile_detail_1km.png` (Material, Wasser-Tiles, 69-m-
 Raster, keine Mesh-Linien) und `shots/w2_tile_chunks_3x3.png` (9 Chunks,
 Grenzen/Labels). `verify_render.js` bleibt gruen (`RENDER_OK`, hash
-`9b6a5d48`). Offen: die bekannten `CARVE_FAIL 2`-Cross-Section-Gates
-(Bank/Flood-Ordnung Richtung 0) bleiben unveraendert und sind nicht Teil
-dieser Layer-Aenderung.
+`9b6a5d48`). Der fruehere `CARVE_FAIL 2`-Gate ist geloest (siehe Merge-Abschnitt).
+
+## Merge: POC-Cross-Section in N4/N6b (2026-11-29)
+
+`river/carve.js` sweept kein Mesh mehr. Pro Zelle wird die laterale Distanz `u`
+zum naechsten Centerline-Segment bestimmt und eine kontinuierliche
+`crossSectionHeight(u)` ausgewertet (`crossSectionHeight` exportiert):
+
+- Kanal/Bank cut-first ohne C_max: `min(base, W - depth)` im Kern, linearer
+  Bankanstieg auf `bed + bankHeight` an `bankOuter`.
+- Aue 5-10x aus v2-`width/depth/floodplainWidth`; Trend
+  `bankTop + floodplainGrade * (u - bankOuter)`, lokal Levee
+  (`0.4 * bankHeight`, 4-16 m) und Backswamp (`0.2 * bankHeight`, 5-30 m)
+  nur innerhalb `bankOuter..aueOuter`.
+- SoftCaps nur Aue: `base - CmaxAue` bis `trend + FmaxAue`
+  (`CmaxAue=3.5 m`, `FmaxAue=0.7 m`, `softK=1.5`).
+- `W` aus `waterElevation`; Falloff ab `aueOuter` als C²-`smoother5` auf die
+  lokale Basis, Aussenkante exakt Basis (Seam 0, window-invariant).
+- Mehrfach-Edges: naechste Distanz, bei Gleichstand 0.75-px-Union (niedrigere
+  Hoehe) und Breiten-Max; Zonen aus `u`; freie Enden tapern 5 m.
+- `sStepM`/`dsM` skalieren mit der Pixelgroesse (`mpp>4`: `mpp` bzw. max. 32 m),
+  Detail bleibt bei 2 m/1 m.
+
+Gemessen Seed 7 (letzter Lauf): 512 Carve 595-623 ms, 1024 Carve 794-822 ms
+(propfileHash `e566878d`, global carve `5abe6e92`); `verify_n4` gesamt ~21 s
+(`N4_OK`), `verify_detail` ~14 s (`N6B_OK`), `verify_n5` `N5_OK`,
+`verify_render` `RENDER_OK`. Produktions-Cross-Section `orderBad 0`,
+`fBad 0` (`maxFErr 0.001 m`), Kink-Ring 0.200 m (Levee-Gradient), gerader
+Arm-Wall-Step 0.0666 m, 1-m-Floodplain-Gradient 0.0369/0.0332 gegen Quelle
+0.0206. Detail-Cross-Section entlang der lokalen Flussnormale:
+`bed 42.413 < bank 42.437 < flood 42.789 < wall 50.557 m`
+(`CARVE_FAIL` entfaellt). AOI 1 km² 752-805 ms (<2 s), A/B-Overlap 7.9e-7 m,
+A/C 4.8e-6 m, Chunk 1:1, Aue-Overlap 0. Detail-Hashes: `detailHash 90bd09d5`,
+`carveHash c8d0222a`, `waterHash 9c5668ad`, `layerHash 1a3ead60`,
+`aoiHash 4ba35b9a`.
+
+Screenshots `shots/w2_merged_detail_1km.png` und
+`shots/w2_merged_chunks_3x3.png` (Edge headless, `?selftest=1&seed=7&res=1024&view=detail|chunks`).
+Geprueft: keine Ufer-Finnen, Aue/Levee/Backswamp-Baender, Wasser-Tiles und
+durchgehende Chunk-Grenzen. Offen: 69-m-Raster bleibt blockig; die
+N4-Synthetik-Ordnung toleriert 0.2 m fuer den C²-Wall-Abfall zur tieferen
+Basis, der 1-m-Kink-Ring liegt bei 0.200 m (Levee).

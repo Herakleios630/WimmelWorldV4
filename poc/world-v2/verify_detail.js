@@ -267,63 +267,60 @@
     return { waterCells: waterMaterial, counts: counts };
   }
   function crossSection(aoi) {
-    const res = aoi.res;
-    const cx = res / 2;
-    const cy = res / 2;
-    let coreIndex = -1;
-    let best = Infinity;
+    const res = aoi.res, cx = res / 2, cy = res / 2;
+    let coreIndex = -1, best = Infinity;
     for (let i = 0; i < aoi.zone.length; i++) {
       if (aoi.zone[i] !== riverCarve.ZONE.CORE) continue;
-      const x = i % res;
-      const y = (i / res) | 0;
+      const x = i % res, y = (i / res) | 0;
       const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-      if (d < best) {
-        best = d;
-        coreIndex = i;
-      }
+      if (d < best) { best = d; coreIndex = i; }
     }
     if (coreIndex < 0) return null;
-    const coreX = coreIndex % res;
-    const coreY = (coreIndex / res) | 0;
-    const directions = 16;
-    const maxR = Math.min(420, Math.max(res, 420));
-    for (let d = 0; d < directions; d++) {
-      const angle = (d / directions) * Math.PI * 2;
-      const stepX = Math.cos(angle);
-      const stepY = Math.sin(angle);
-      let bank = -1;
-      let flood = -1;
-      let wall = -1;
-      for (let r = 1; r <= maxR; r++) {
-        const x = coreX + Math.round(stepX * r);
-        const y = coreY + Math.round(stepY * r);
-        if (x < 0 || y < 0 || x >= res || y >= res) break;
-        const i = y * res + x;
-        const zone = aoi.zone[i];
-        if (zone === riverCarve.ZONE.BANK && bank < 0 && flood < 0) bank = i;
-        else if (zone === riverCarve.ZONE.FLOODPLAIN && bank >= 0 && flood < 0) flood = i;
-        else if (zone === riverCarve.ZONE.WALL && flood >= 0 && wall < 0) {
-          wall = i;
-          break;
+    const coreX = coreIndex % res, coreY = (coreIndex / res) | 0;
+    let nx = 0, ny = 1, bestD2 = Infinity;
+    const edges = aoi.localEdges || [];
+    for (const edge of edges) {
+      const p = edge.points;
+      if (!p || p.length < 2) continue;
+      for (let k = 0; k < p.length - 1; k++) {
+        const ax = p[k].x, ay = p[k].y, vx = p[k + 1].x - ax, vy = p[k + 1].y - ay;
+        const l2 = vx * vx + vy * vy;
+        if (!(l2 > 1e-12)) continue;
+        let t = ((coreX + 0.5 - ax) * vx + (coreY + 0.5 - ay) * vy) / l2;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const dx = coreX + 0.5 - (ax + vx * t), dy = coreY + 0.5 - (ay + vy * t);
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          const l = Math.sqrt(l2);
+          nx = -vy / l;
+          ny = vx / l;
         }
       }
+    }
+    const maxR = Math.min(420, Math.max(res, 420));
+    let fallback = null;
+    for (let s = 0; s < 2; s++) {
+      const sign = s === 0 ? 1 : -1, sx = nx * sign, sy = ny * sign;
+      let bank = -1, flood = -1, wall = -1;
+      for (let r = 1; r <= maxR; r++) {
+        const x = coreX + Math.round(sx * r), y = coreY + Math.round(sy * r);
+        if (x < 0 || y < 0 || x >= res || y >= res) break;
+        const i = y * res + x, z = aoi.zone[i];
+        if (z === riverCarve.ZONE.BANK && bank < 0 && flood < 0) bank = i;
+        else if (z === riverCarve.ZONE.FLOODPLAIN && bank >= 0 && flood < 0) flood = i;
+        else if (z === riverCarve.ZONE.WALL && flood >= 0 && wall < 0) { wall = i; break; }
+      }
       if (bank >= 0 && flood >= 0 && wall >= 0) {
-        return {
-          core: coreIndex,
-          bank: bank,
-          flood: flood,
-          wall: wall,
-          direction: d,
-          heights: {
-            bed: aoi.height[coreIndex],
-            bank: aoi.height[bank],
-            flood: aoi.height[flood],
-            wall: aoi.height[wall],
-          },
-        };
+        const h = { bed: aoi.height[coreIndex], bank: aoi.height[bank],
+          flood: aoi.height[flood], wall: aoi.height[wall] };
+        const result = { core: coreIndex, bank: bank, flood: flood, wall: wall,
+          direction: sign, heights: h };
+        if (h.bed < h.bank && h.bank < h.flood && h.flood < h.wall) return result;
+        if (!fallback) fallback = result;
       }
     }
-    return null;
+    return fallback;
   }
 
   function finiteCheck(aoi, tag) {
