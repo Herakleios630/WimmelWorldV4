@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>WimmelWorld v2 - Ansichten (N6d)</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #14171c; color: #d7dce2;
+    font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; }
+  #wrap { padding: 10px 14px 16px; }
+  h1 { font-size: 16px; margin: 0 0 8px; font-weight: 600; }
+  h2 { font-size: 13px; margin: 14px 0 6px; font-weight: 600; color: #b9c3ce; }
+  #controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  label { display: flex; gap: 5px; align-items: center; }
+  select, button { background: #232833; color: #e6ebf1; border: 1px solid #3a4250;
+    border-radius: 4px; padding: 4px 7px; font: inherit; }
+  button { cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #banner { display: none; margin-bottom: 8px; padding: 6px 10px; border-radius: 4px;
+    background: #17391f; border: 1px solid #2f7d43; color: #b6f3c4; font-weight: 600; }
+  .pbar { display: block; height: 9px; background: #20262f; border-radius: 4px;
+    overflow: hidden; border: 1px solid #2b323d; }
+  .pbar i { display: block; height: 100%; width: 0; background: #6fb985; }
+  .pms { color: #6f7a88; font-size: 11px; text-align: right; }
+  #loading { position: fixed; inset: 0; z-index: 20; display: flex;
+    align-items: center; justify-content: center; background: rgba(10, 12, 16, 0.72); }
+  #loading[hidden], #loading[data-loading="0"] { display: none; }
+  .loadcard { width: min(560px, 90vw); background: #1b2028; border: 1px solid #3a4250;
+    border-radius: 8px; padding: 16px 18px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); }
+  .loadcard h2 { margin: 0 0 10px; font-size: 14px; }
+  .loadrow { display: grid; grid-template-columns: max-content minmax(180px, 1fr) 56px;
+    gap: 8px; align-items: center; margin-bottom: 7px; }
+  .loadrow .pbar { height: 12px; }
+  #loading-status { margin: 10px 0 12px; color: #9aa6b4; min-height: 18px; }
+  #loading-cancel { padding: 5px 12px; }
+  canvas.view { display: block; width: min(64vmin, 760px); height: auto;
+    image-rendering: pixelated; border: 1px solid #2b313c; border-radius: 3px;
+    background: #0a0c10; }
+  #map { cursor: crosshair; }
+  #status { margin: 12px 0 0; white-space: pre-wrap; line-height: 1.45; color: #aeb7c2; }
+  #clickinfo { margin-top: 8px; color: #d9e2ec; min-height: 18px; }
+  .hint { color: #6f7a88; }
+  body[data-view="main"] #detail-section,
+  body[data-view="main"] #chunk-section,
+  body[data-view="detail"] #main-section,
+  body[data-view="detail"] #chunk-section,
+  body[data-view="chunks"] #main-section,
+  body[data-view="chunks"] #detail-section { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>WimmelWorld v2 - Ansichten (N6d)</h1>
+  <div id="banner"></div>
+  <div id="controls">
+    <label>Seed
+      <select id="seed"><option value="7">7</option><option value="8">8</option></select>
+    </label>
+    <label>Res
+      <select id="res"><option value="512">512</option><option value="1024">1024</option></select>
+    </label>
+    <button id="build" type="button">Neu bauen</button>
+    <span class="hint">Haupt 71x71 km, Klick setzt AOI-Mittelpunkt (Weltmeter).</span>
+  </div>
+
+  <section id="main-section">
+    <h2>Haupt 71x71 km</h2>
+    <canvas id="map" class="view" width="1024" height="1024"></canvas>
+  </section>
+
+  <section id="detail-section">
+    <h2>Detail 1 km2, 1 m/Zelle, 69-m-Raster</h2>
+    <canvas id="detail" class="view" width="1000" height="1000"></canvas>
+  </section>
+
+  <section id="chunk-section">
+    <h2>Chunks 3x3, 207 m, 1 m/Zelle</h2>
+    <canvas id="chunks" class="view" width="207" height="207"></canvas>
+  </section>
+
+  <div id="side">
+    <pre id="status">Initialisiere ...</pre>
+    <div id="clickinfo"></div>
+  </div>
+</div>
+
+<div id="loading" data-loading="1" hidden>
+  <div class="loadcard" role="dialog" aria-modal="true" aria-labelledby="loading-title">
+    <h2 id="loading-title">Welt wird geladen</h2>
+    <div class="loadrow">
+      <span id="loading-total-label">Gesamt</span>
+      <span class="pbar" data-bar="total"><i></i></span>
+      <span class="pms"></span>
+    </div>
+    <div class="loadrow">
+      <span id="loading-step-label">Start</span>
+      <span class="pbar" data-bar="step"><i></i></span>
+      <span class="pms"></span>
+    </div>
+    <div id="loading-status">Initialisiere ...</div>
+    <button id="loading-cancel" type="button">Abbrechen</button>
+  </div>
+</div>
+
+<script src="../world/continent.js"></script>
+<script src="../world/nodes.js"></script>
+<script src="../world/river/core.js"></script>
+<script src="../world/river/topology.js"></script>
+<script src="../world/river/profile.js"></script>
+<script src="../world/river/carve.js"></script>
+<script src="../world/river/water.js"></script>
+<script src="../world/terrain.js"></script>
+
+<script src="terrain-core.js"></script>
+<script src="hydrology.js"></script>
+<script src="river/network.js"></script>
+<script src="river/topology.js"></script>
+<script src="river/meanderClearance.js"></script>
+<script src="river/meander.js"></script>
+<script src="river/profile.js"></script>
+<script src="river/carve.js"></script>
+<script src="river/water.js"></script>
+<script src="render.js"></script>
+<script src="views.js"></script>
+<script src="detail.js"></script>
+<script src="aoi.js"></script>
+<script src="chunk.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

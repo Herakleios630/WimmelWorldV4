@@ -1,6 +1,6 @@
 # V4 Terrain — Aktueller Stand, Probleme, Fahrplan
 
-Stand: 2026-11-28 (nach W1b/W2/W3/W4/W5 und externen Reviews).
+Stand: 2026-11-28 (nach W1b–W6, M0–M6/P1/P2 und N1a–N4 im Neubau).
 
 ## 1. Fertig und akzeptiert
 
@@ -76,3 +76,89 @@ Geometrie-Schalter, Legacy-`resolveAoiRivers`, zweiter `display=0`-Carve.
 - Physical subset (stabil in der Topologie) vs. Vollnetz-Carve + View-Filter.
 - App-Preset-Performance: `ruhig` 4,2 s akzeptiert (Bake-Budget 20 s+); 2-s-
   Ziel nur API-Default.
+
+## 6. Offene Punkte — obsolet vs. weiter wichtig (Stand M0)
+
+### Obsolet durch den Hydrologie-Neubau (M0–M6)
+
+- Crossing-Gate/`resolveAoiRivers`/Legacy-Pfad und die zweite Crossing-Wahrheit.
+- `display` als Geometrie-Schalter und der zweite `display=0`-Carve-Pass.
+- `taperZone`/`CONFLUENCE_FLOOR`/`CONFLUENCE_CONFLICT_FACTOR`/Amplituden-Kaskade.
+- Fluss-Regler `riverZone`, `riverCoreMin/Max`, `riverProfileDrop`,
+  `riverNodeExclusion`, `riverGate` (UI-Cleanup in M6).
+- Symptome „aktive Flüsse gerade", „Flüsse bergauf", „Kreuzungen trotz 0".
+
+### Weiter wichtig (nach M6)
+
+1. **D2/D3** Material- und Wasser-Tiles im Chunk (1-m-Ebene).
+2. **W7** Chunk-Detailtrennung/Mikro-Relief in Shader statt Heightfield
+   (Konturintervall 10 m ist mit W6 erledigt).
+3. **Höhen in der Stadt** (`v4-city-heights.md`): Straßenprofil, Gebäude-
+   Ebnung, gestaffelte Mauern, Mesh/Shader-Umbau.
+4. **S4 Settlements**: Felder/Höfe, EW→Site-Größe (600×600-Deckel,
+   Metropole 2.307/10.667), Dichte 30→50–70 %.
+5. **Siedlungswachstum + Ziel-Spec** (Rank-Size-Verteilung) und
+   **Chronik/History-API**.
+6. **Performance** (optional): Struktur-Filter (Erosion 1,29 s, Sediment
+   1,11 s, Cutoff 1,06 s); `ruhig` 4,2 s ist akzeptiert.
+7. **Aufräumen**: A6/farm2-Legacy, `aoiCrossingCheck`-Altpfad, Doku-Drift.
+8. **Refactoring** der großen Dateien (nach Terrain-Meilenstein); mit
+   `river/core.js`/`river/profile.js` ist der Anfang gemacht.
+
+## 7. N-Serie: Neubau in `poc/world-v2/` (aktiver Pfad)
+
+Die M-Serie in `poc/world/river/` ist Referenz/überholt; produktiv ist der
+Neubau in `poc/world-v2/` (max. 800 Zeilen/Datei, eine Wahrheit pro Konzept).
+
+- **N1a** `terrain-core.js` (40 Z.): Wrapper reicht `mask`/`land`/
+  `surfaceGrid`/`lakeGrid`/`lakeLevels` durch; Hashes `d83fd950`/`93d449fd`.
+- **N1b** `hydrology.js`: 78.875 Knoten/77.233 Kanten, 6.986 Quellen, 1.642
+  Auslässe, Strahler max. 7, `riverNet` 44.046 (57 %), Hash `ceaa5200`.
+- **N2** `river/network.js` + `river/topology.js`: Ausdünnung 15.421 (20 %);
+  node-aware Min-Distanz, keine Bypass-Chords; 512: 6 Reroutes,
+  `removedVolume 13,894`, `crossings 0`, `topologyHash 358f8d5f`; 1024: 0
+  Konflikte, `0823c37b`.
+- **N3** `river/meander.js` (266 Z.): Sinuosität 1,292/1,337/1,432,
+  `straightShare 0`, `selfIntersections 0`, Hash `44600973`/`2c77c12f`.
+- **N4** `river/profile.js` + `river/carve.js`: monotones Profil (uphill 0),
+  Vier-Zonen-Querschnitt (Bett/Bank/Aue/Talwand), **alle Breiten als
+  Gesamtbreiten** (Radien = halbe Breite), Aue 69–207 m, gefälleabhängig per
+  Invers-Potenz (Pearson r ≈ −0,81). Wall als normierte Gauss-Kurve
+  (`k=3`, `wallWidth = max(8 m, 0,25·Auenbreite)`), kein Smoothstep. Carve misst
+  Segmentdistanz mit entlang des Segments interpolierter Sohle. 512
+  `profileHash db194a8e`, `carveHash 38b86dcb`; 1024 `e3755147`/`ac8ba056`;
+  Seam 0, Bettfehler ≤ 0,00001 m.
+- **N5** `river/water.js`: reine Union der Bänder, keine Pools/Stempel; flache
+  Abschnitte ≤ 0,08 m, AA 2 px, eine Pegelwahrheit je Zelle (Coverage-Kante).
+  Bandzellen/Coverage unverändert (46.208/0,8364; 105.461/0,8252); Hashes
+  `5bec6ecb`/`d835a486` (Provenienz über den neuen Profil-Hash).
+  `overlapMaxSpreadM` 78,7 m ist nur Diagnose fremder, im Raster
+  überlappender Bänder; echte Knotennaht `nodeArmSpreadMaxM` 27,3 m an
+  304/328 Knoten (N4b).
+- **N6b** `detail.js`/`aoi.js`/`chunk.js`: 1-km²-Detail bei 1 m und 69-m-Chunks
+  (3×3 = 207 m) aus Basisgelände + N4-Carve + N5-Wasser, **ohne zusätzliches
+  Noise**; Chunk = 1:1-Crop, Überlappung/Seam 0. Verify-Fenster: Detail
+  `b549dce8`, Carve `875b908f`, Water `402f3403`, AOI `e8886558`, Chunk
+  `bd61d4a0`, 3×3 `32e56d8f`; Aue jetzt 95.709 m² statt 154.637 m² (Gesamtbreite),
+  Wall 44.244 m². Bekannte 1-m-Grenzen: 69-m-Raster zeigt große Facetten;
+  Distanzfeld-Wall kann medial-axis-Kämme zeigen (kein Noise als Kaschierung).
+
+- **N6a** Hauptansicht: `poc/world-v2/index.html` + `render.js`/`ui.js`, 71×71
+  km bei 1024² (69 m/px), Höhenfarbe + Hillshade + Wasser; `RENDER_OK`,
+  `W2_VIEW_OK`, Screenshots `shots/w2_main_512/1024.png`; Render-Hash 512
+  `cd5676f1` (Hillshade auflösungsunabhängig), 1024 unverändert `c3ff4486`.
+
+Offen / als Nächstes:
+
+- **N6c** UI: Hauptansicht 71×71 km, Detail 1 km² bei 1 m, Chunk 3×3 (207 m)
+  bei 1 m; Haupt- + Phasenbalken (Terrain async über
+  `buildTerrainCoreAsync`); Seen als Wasser (lakeGrid/lakeLevels, 69-m-Ufer);
+  Screenshots/Headless.
+- **N4b optional/verschoben**: 326/353 Kanten (2 %) sind nicht monoton, max.
+  27,3 m, überwiegend an See-Auslässen. Eine globale Monotonie-Relaxation
+  (downstream-first `h[u] = max(h[u], h[v]+minDrop)`) würde Knoten um bis zu
+  75 m anheben (512) — zu invasiv ohne eigene Seen-/Routing-Korrektur. Bis
+  dahin sind die 304–328 Knotennähte als nicht modellierte Wasserfälle
+  dokumentiert.
+- Kreuzungen der vollen Mäandergeometrie sind noch nicht separat geprüft (N2
+  prüft nur Chords).

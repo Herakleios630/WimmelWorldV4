@@ -79,6 +79,7 @@
     terrainCutoffM: 0,
     riverWidthScale: 0,
     riverWidthExponent: 0.4,
+    riverPipeline: 'v2',
     riverDensityMinOrder: 2,
     riverDensityScoreMin: 2.0,
     riverCrossingCheck: true,
@@ -382,6 +383,8 @@
       DEFAULTS.terrainCutoffM), 0, 32);
     const riverWidthScale = clamp(finiteOr(opts.riverWidthScale,
       DEFAULTS.riverWidthScale), 0, 3);
+    const riverPipeline = opts.riverPipeline === 'legacy' ? 'legacy'
+      : (opts.riverPipeline === 'v2' ? 'v2' : DEFAULTS.riverPipeline);
     const riverWidthExponent = clamp(finiteOr(opts.riverWidthExponent,
       DEFAULTS.riverWidthExponent), 0.35, 0.45);
     const riverDensityMinOrder = clamp(Math.round(finiteOr(opts.riverDensityMinOrder,
@@ -556,6 +559,7 @@
       terrainCutoffM: terrainCutoffM,
       riverWidthScale: riverWidthScale,
       riverWidthExponent: riverWidthExponent,
+      riverPipeline: riverPipeline,
       multiscaleCapFactor: finiteOr(opts.multiscaleCapFactor,
         DEFAULTS.multiscaleCapFactor) > 0
         ? finiteOr(opts.multiscaleCapFactor, DEFAULTS.multiscaleCapFactor)
@@ -4483,8 +4487,84 @@
     return (h >>> 0).toString(16).padStart(8, '0');
   }
 
+  function collectAoiRiversV2(state, size, half, mpp, spacing, water) {
+    const rivers = [];
+    const system = state.riverSystem;
+    if (!system || !system.edges) return rivers;
+    const nodes = state.nodes || state.terrain.nodes;
+    const geometry = system.geometry;
+    const profiles = system.profile ? system.profile.profiles : null;
+    for (let i = 0; i < system.edges.length; i++) {
+      const edge = system.edges[i];
+      const a = nodes[edge[0]];
+      const b = nodes[edge[1]];
+      if (!a || !b) continue;
+      const profile = profiles ? profiles[i] : null;
+      const ax = (a.x - state.cx) * mpp / spacing + half - 0.5;
+      const ay = (a.y - state.cy) * mpp / spacing + half - 0.5;
+      const bx = (b.x - state.cx) * mpp / spacing + half - 0.5;
+      const by = (b.y - state.cy) * mpp / spacing + half - 0.5;
+      const chord = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+      const margin = chord * 0.3 + 1;
+      if (!containsRect(Math.min(ax, bx) - margin, Math.min(ay, by) - margin,
+        Math.max(ax, bx) + margin, Math.max(ay, by) + margin, size)) continue;
+      const mx = Math.round((ax + bx) * 0.5);
+      const my = Math.round((ay + by) * 0.5);
+      if (mx >= 0 && mx < size && my >= 0 && my < size
+        && water[my * size + mx]) continue;
+      let points = null;
+      if (geometry && geometry.points && geometry.offsets
+        && geometry.offsets.length > i + 1) {
+        const count = geometry.offsets[i + 1] - geometry.offsets[i];
+        if (count > 0) {
+          points = new Float32Array((count + 2) * 2);
+          points[0] = ax;
+          points[1] = ay;
+          let o = 2;
+          for (let k = geometry.offsets[i]; k < geometry.offsets[i + 1]; k++) {
+            points[o] = (geometry.points[k * 2] - state.cx) * mpp / spacing
+              + half - 0.5;
+            points[o + 1] = (geometry.points[k * 2 + 1] - state.cy) * mpp
+              / spacing + half - 0.5;
+            o += 2;
+          }
+          points[o] = bx;
+          points[o + 1] = by;
+        }
+      }
+      const width = profile && profile.width > 0 ? profile.width
+        : riverWidthFor(system.flow[i] || 0, state.riverMainVolume,
+          state.riverWidthScale, system.order[i] || 1,
+          state.riverWidthExponent, !!system.display[i]);
+      const depth = profile && profile.depth > 0 ? profile.depth
+        : riverDepthFor(system.flow[i] || 0, state.riverMainVolume,
+          state.riverDepthMaxM) * state.riverDepthScale;
+      rivers.push({
+        a: edge[0],
+        b: edge[1],
+        ax: ax,
+        ay: ay,
+        bx: bx,
+        by: by,
+        points: points,
+        sinuosity: 1,
+        volume: system.flow[i] || 0,
+        order: system.order[i] || 1,
+        perennial: system.perennial[i] || 0,
+        display: system.display[i] || 0,
+        width: width,
+        depth: depth,
+        profileSurface: profile ? profile.waterElevation : null,
+        profileBed: profile ? profile.bedElevation : null,
+      });
+    }
+    return rivers;
+  }
+
   function collectAoiRivers(state, size, half, mpp, spacing, water) {
     const rivers = [];
+    if (state.riverSystem) return collectAoiRiversV2(state, size, half, mpp,
+      spacing, water);
     if (!state.nodes || !state.terrain || !state.terrain.rivers
       || !state.terrain.volumes) return rivers;
     const terrain = state.terrain;
@@ -4559,6 +4639,12 @@
     const t0 = nowMs();
     const state = normalizeOptions(options);
     const terrain = state.terrain;
+    if (state.riverPipeline === 'v2' && TERRAIN_DRAINAGE
+      && TERRAIN_DRAINAGE.ensureRiverSystem) {
+      state.riverSystem = TERRAIN_DRAINAGE.ensureRiverSystem(terrain, {
+        reliefMeters: state.reliefMeters,
+      });
+    }
     if (TERRAIN_DRAINAGE && TERRAIN_DRAINAGE.applyRiverDrainage
       && options && options.climate) {
       TERRAIN_DRAINAGE.applyRiverDrainage(terrain, options.climate, state.nodes, {
@@ -4574,6 +4660,7 @@
     const spacing = state.sampleSpacingM;
     const relief = state.reliefMeters;
     const surface = terrain.surfaceGrid;
+    const riverSystem = state.riverPipeline === 'v2' ? state.riverSystem : null;
     const mask = terrain.mask;
     const lakeGrid = terrain.lakeGrid || null;
     const lakeLevels = terrain.lakeLevels || null;
@@ -4683,7 +4770,9 @@
             baseAll[hidx] = state.seaLevelMeters;
           }
         } else {
-          baseAll[hidx] = sampleBase(surface, res, wx, wy) * relief;
+          baseAll[hidx] = riverSystem
+            ? sampleBilinear(riverSystem.carve.height, res, wx, wy)
+            : sampleBase(surface, res, wx, wy) * relief;
         }
         if (x < 0 || y < 0 || x >= size || y >= size) continue;
         const idx = y * size + x;
@@ -5099,18 +5188,45 @@
     }
     let aoiWaterBandMinHalf = Infinity;
     let aoiWaterBedHalf = Infinity;
+    if (riverSystem && riverSystem.water) {
+      const globalWater = riverSystem.water;
+      for (let y = 0; y < size; y++) {
+        const row = y * size;
+        const worldY = worldCenterY + (y + 0.5 - half) * spacing;
+        const wy = Math.round((state.cy + (y + 0.5 - half) * spacing / mpp) / qx) * qx;
+        const iy = clamp(Math.floor(wy), 0, res - 1);
+        for (let x = 0; x < size; x++) {
+          const worldX = worldCenterX + (x + 0.5 - half) * spacing;
+          const wx = Math.round((state.cx + (x + 0.5 - half) * spacing / mpp) / qx) * qx;
+          const ix = clamp(Math.floor(wx), 0, res - 1);
+          const idx = row + x;
+          const cov = sampleBilinear(globalWater.waterCoverage, res,
+            clamp(wx, 0, res - 1), clamp(wy, 0, res - 1));
+          const src = iy * res + ix;
+          if (cov > aoiWaterCoverage[idx]) aoiWaterCoverage[idx] = cov;
+          if (globalWater.waterBand[src] || cov >= 0.5) aoiWaterBand[idx] = 1;
+          if (globalWater.waterWet[src]) aoiWaterWet[idx] = 1;
+        }
+      }
+    } else {
+      for (let i = 0; i < rivers.length; i++) {
+        const river = rivers[i];
+        if (!riverWaterActive(river)) continue;
+        rasterizeRiverWater(river, size, null, null, 0, aoiWaterCoverage,
+          aoiWaterBand, aoiWaterWet);
+      }
+    }
     for (let i = 0; i < rivers.length; i++) {
       const river = rivers[i];
       if (!riverWaterActive(river)) continue;
-      rasterizeRiverWater(river, size, null, null, 0, aoiWaterCoverage,
-        aoiWaterBand, aoiWaterWet);
       const half = waterBandHalfFor(river.width);
       if (!(half > 0)) continue;
       if (half < aoiWaterBandMinHalf) aoiWaterBandMinHalf = half;
       const bed = riverWaterCoreRadiusForWidth(river.width);
       if (bed < aoiWaterBedHalf) aoiWaterBedHalf = bed;
     }
-    const aoiConfluenceMetrics = confluencePools && confluencePools.length > 0
+    const aoiConfluenceMetrics = !riverSystem
+      && confluencePools && confluencePools.length > 0
       ? mergeConfluenceWater(rivers, size, spacing, aoiWaterCoverage, aoiWaterBand,
         null, null, null)
       : emptyConfluenceMetrics();
@@ -5790,7 +5906,7 @@
       'riverDepthScale', 'riverMainVolume', 'riverDepthMaxM',
       'midWavelengthM', 'ridgeWavelengthM', 'midOctaves', 'ridgeOctaves',
       'multiscaleCapFactor', 'terrainCutoffM', 'riverWidthScale',
-      'riverWidthExponent',
+      'riverWidthExponent', 'riverPipeline',
     ];
     for (let i = 0; i < keys.length; i++) {
       if (opts[keys[i]] !== undefined) source[keys[i]] = opts[keys[i]];
@@ -6995,6 +7111,9 @@
         + '/' + state.riverCrossingGate
         + '/' + state.riverCrossingNodeExclusionM.toFixed(2));
     }
+    if (state.riverPipeline !== DEFAULTS.riverPipeline) {
+      parts.push('rp' + state.riverPipeline);
+    }
     return parts.join('|');
   }
 
@@ -7054,6 +7173,7 @@
       coverageThreshold: RIVER_WATER_COVERAGE_THRESHOLD,
     },
     dither: aoiDither,
+    riverPipelineDefault: DEFAULTS.riverPipeline,
     ditherAmplitude: 1,
     sampling: {
       bilinear: sampleBilinear,

@@ -199,7 +199,8 @@
     <label>AOI-Flussbreite<output id="aoiriverwidthOut">1.00×</output>
       <input id="aoiriverwidth" type="range" min="0" max="2" step="0.05" value="1"></label>
     <label>AOI-Preset<select id="aoipreset6">
-      <option value="ruhig" selected>Ruhig (Default)</option>
+      <option value="v2" selected>V2 (Default)</option>
+      <option value="ruhig">Ruhig</option>
       <option value="neutral">Neutral</option>
       <option value="saoi9">S-AOI-9 · Flussbett</option>
       <option value="a">A · Wimmelbild ruhig</option>
@@ -267,6 +268,11 @@
 </main>
 <script src="continent.js"></script>
 <script src="nodes.js"></script>
+<script src="river/core.js"></script>
+<script src="river/topology.js"></script>
+<script src="river/profile.js"></script>
+<script src="river/carve.js"></script>
+<script src="river/water.js"></script>
 <script src="terrain.js"></script>
 <script src="climate.js"></script>
 <script src="aoi.js"></script>

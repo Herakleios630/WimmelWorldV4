@@ -57,6 +57,14 @@
 
 # Subagenten: Surgical Brief
 
+- **Dateigröße:** Keine Code-Datei über **800 Zeilen**; Split nach Aufgabe, ein
+  Modul = ein Datenmodell + eine Invariante. Bei Wachstum früh splitten, nicht
+  nachträglich refaktorieren.
+- **Ein Pfad pro Konzept:** keine Legacy-/v2-Parallelpfade in der Produktion,
+  keine doppelten Wahrheiten (z. B. zwei Crossing-Checks, display als
+  Geometrie-Schalter).
+- **Stabile IDs** für referenzierbare Objekte (Siedlungen, Flüsse, Knoten) ab
+  dem Schritt, in dem sie entstehen.
 - Jeder Implementierungsauftrag ist ein **Surgical Brief** mit: Ziel in einem
   Satz, exakt erlaubte Dateien/Funktionen/Zeilen, exakte Aenderung, **Non-Goals**
   (was nicht angefasst werden darf), Definition of Done, Quick-Check, Budget

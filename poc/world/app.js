@@ -146,6 +146,15 @@ const aoiPreset6El = $('aoipreset6');
     return AOI_SIZE_OPTIONS[index];
   }
   const AOI_PRESETS6 = {
+    v2: {
+      microrelief: 0.45, structure: 1, erosion: 1, iters: 10, riverDepth: 0.15,
+      riverDepthMax: 9, hardness: 0, sediment: 2.5, talus: 0.45, deposition: 0.05,
+      smooth: 0.55, smoothRadius: 3, valley: 0.55, densityMinOrder: 2,
+      densityScoreMin: 2.4, cutoff: 12, riverWidth: 1,
+      fbm: 0.38, ridge: 1.0, valleyStrength: 0.34, billow: 0, warp: 0.18,
+      riverProfile: true, riverZone: 8, riverCoreMin: 1, riverCoreMax: 3,
+      riverGate: 'liang-barsky', riverNodeExclusion: 6, riverProfileDrop: 0.05,
+    },
     neutral: {
       microrelief: 0.6, structure: 1, erosion: 0.55, iters: 8, riverDepth: 1,
       riverDepthMax: 9, hardness: 0, sediment: 0, talus: 0, deposition: 0,
@@ -193,7 +202,7 @@ const aoiPreset6El = $('aoipreset6');
       riverGate: 'liang-barsky', riverNodeExclusion: 6, riverProfileDrop: 0.05,
     },
   };
-  const AOI_PRESET_DEFAULT = 'ruhig';
+  const AOI_PRESET_DEFAULT = 'v2';
   const aoiInitial = AOI_PRESETS6[AOI_PRESET_DEFAULT];
   const aoiState = {
     cx: clampValue(finiteValue(query.get('cx'), initialAoiRes / 2), 0, initialAoiRes),
@@ -224,6 +233,7 @@ const aoiPreset6El = $('aoipreset6');
     valley: clampValue(finiteValue(query.get('valley'), aoiInitial.valley), 0, 1),
     cutoff: clampValue(finiteValue(query.get('cutoff'), aoiInitial.cutoff), 0, 20),
     riverWidth: clampValue(finiteValue(query.get('riverwidth'), aoiInitial.riverWidth), 0, 2),
+    riverPipeline: query.get('riverpipeline') === 'legacy' ? 'legacy' : 'v2',
     riverProfile: query.get('riverprofile') === '1'
       || (query.get('riverprofile') === null && !!aoiInitial.riverProfile),
     riverZone: clampValue(finiteValue(query.get('riverzone'),
@@ -1593,6 +1603,7 @@ const aoiPreset6El = $('aoipreset6');
       aoiState.riverGate,
       aoiState.riverNodeExclusion.toFixed(2),
       aoiState.riverProfileDrop.toFixed(3),
+      aoiState.riverPipeline,
     ].join('|');
   }
 
@@ -1636,6 +1647,7 @@ const aoiPreset6El = $('aoipreset6');
       riverCrossingGate: aoiState.riverGate,
       riverCrossingNodeExclusionM: aoiState.riverNodeExclusion,
       riverProfileMinDropM: aoiState.riverProfileDrop,
+      riverPipeline: aoiState.riverPipeline,
     });
     aoiCache = { key: key, aoi: aoi };
     return aoi;
@@ -2191,6 +2203,7 @@ const aoiPreset6El = $('aoipreset6');
       aoiState.riverGate,
       aoiState.riverNodeExclusion.toFixed(2),
       aoiState.riverProfileDrop.toFixed(3),
+      aoiState.riverPipeline,
     ].join('|');
   }
 
@@ -2234,6 +2247,7 @@ const aoiPreset6El = $('aoipreset6');
       riverCrossingGate: aoiState.riverGate,
       riverCrossingNodeExclusionM: aoiState.riverNodeExclusion,
       riverProfileMinDropM: aoiState.riverProfileDrop,
+      riverPipeline: aoiState.riverPipeline,
       contours: chunkState.contours,
       contourInterval: chunkState.interval,
     });

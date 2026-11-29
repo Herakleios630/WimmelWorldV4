@@ -1,0 +1,383 @@
+"use strict";
+const hc = document.createElement("canvas");
+hc.width = GRID;
+hc.height = GRID;
+const hctx = hc.getContext("2d");
+const img = hctx.createImageData(GRID, GRID);
+const ctx = $("c").getContext("2d");
+const octx = $("ov").getContext("2d");
+function dispColor(v, scale) {
+  const t = Math.max(0, Math.min(1, Math.abs(v) / scale));
+  if (v < 0) return [240 - 40 * t, 240 - 210 * t, 240 - 210 * t];
+  return [240 - 210 * t, 240 - 70 * t, 240 - 180 * t];
+}
+function drawDisplacement(data) {
+  const d = data.delta;
+  let maxAbs = 0;
+  for (let i = 0; i < d.length; i++) {
+    const a = Math.abs(d[i]);
+    if (a > maxAbs) maxAbs = a;
+  }
+  const scale = Math.max(0.01, maxAbs);
+  const px4 = img.data;
+  for (let i = 0; i < d.length; i++) {
+    const c = dispColor(d[i], scale);
+    const o = i * 4;
+    px4[o] = c[0];
+    px4[o + 1] = c[1];
+    px4[o + 2] = c[2];
+    px4[o + 3] = 255;
+  }
+  hctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(hc, 0, 0, PX, PX);
+  ctx.imageSmoothingEnabled = true;
+  ctx.strokeStyle = "rgba(10,15,20,0.25)";
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  const gstep = 4 * PX / GRID;
+  for (let p = 0; p <= PX + 0.1; p += gstep) {
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, PX);
+    ctx.moveTo(0, p);
+    ctx.lineTo(PX, p);
+  }
+  ctx.stroke();
+  const lx = 16;
+  const ly = 16;
+  const lw = 262;
+  const barX = lx + 12;
+  const barY = ly + 34;
+  const barW = lw - 24;
+  const barH = 12;
+  ctx.fillStyle = "rgba(8,12,16,0.84)";
+  ctx.fillRect(lx, ly, lw, 80);
+  ctx.strokeStyle = "rgba(255,255,255,0.28)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(lx, ly, lw, 80);
+  ctx.fillStyle = "#e4edf5";
+  ctx.font = "12px Segoe UI, sans-serif";
+  ctx.fillText("Displacement Δ [m]", barX, ly + 20);
+  for (let i = 0; i < barW; i++) {
+    const t = i / (barW - 1);
+    const c = dispColor(-scale + 2 * scale * t, scale);
+    ctx.fillStyle = "rgb(" + c[0] + "," + c[1] + "," + c[2] + ")";
+    ctx.fillRect(barX + i, barY, 1, barH);
+  }
+  ctx.strokeStyle = "rgba(255,255,255,0.6)";
+  ctx.strokeRect(barX, barY, barW, barH);
+  ctx.fillStyle = "#cfdae5";
+  ctx.font = "11px Segoe UI, sans-serif";
+  ctx.fillText(data.minD.toFixed(2), barX, barY + 27);
+  ctx.fillText("0", barX + barW / 2 - 3, barY + 27);
+  ctx.fillText(data.maxD.toFixed(2), barX + barW - 30, barY + 27);
+  ctx.fillStyle = "#ff9a8a";
+  ctx.fillText("Cut / Rot", barX, barY + 43);
+  ctx.fillStyle = "#8fe0a8";
+  ctx.fillText("Fill / Gruen", barX + barW - 66, barY + 43);
+  ctx.fillStyle = "#9fb2c3";
+  ctx.fillText("Gitter 4 Zellen", barX, ly + 72);
+}
+function drawSection(data) {
+  const r = data.rivers[0];
+  if (!r || r.samples.length === 0) return;
+  const q = r.samples[Math.floor(r.samples.length / 2)];
+  const bed = -(S.water + S.tiefe) * S.scale;
+  const aueH = bed + S.bankH * S.scale;
+  const ww = (q.aueEnd - q.bankEnd) * S.influence;
+  const R = Math.max(q.oldWallEnd, q.aueEnd + ww, q.hw) * 1.06;
+  const yMin = Math.min(bed, -0.2) * 1.15;
+  const yMax = 0.18;
+  const W = PX;
+  const H = PX;
+  const m = 70;
+  const xOf = (d) => m + ((d + R) / (2 * R)) * (W - 2 * m);
+  const yOf = (v) => H - m - ((v - yMin) / (yMax - yMin)) * (H - 2 * m);
+  ctx.fillStyle = "#12181e";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(255,255,255,0.18)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(m, yOf(0));
+  ctx.lineTo(W - m, yOf(0));
+  ctx.stroke();
+  ctx.fillStyle = "#8fa2b4";
+  ctx.font = "12px Segoe UI, sans-serif";
+  ctx.fillText("Basis 0", m, yOf(0) - 6);
+  ctx.fillText("d [m]", W / 2 - 15, H - 22);
+  ctx.fillText("H [m]", 18, H / 2);
+  const steps = 260;
+  const drawCurve = (fn, color, width) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const d = -R + (2 * R * i) / steps;
+      const v = fn(Math.abs(d), q);
+      if (i === 0) ctx.moveTo(xOf(d), yOf(v));
+      else ctx.lineTo(xOf(d), yOf(v));
+    }
+    ctx.stroke();
+  };
+  drawCurve((u, s) => oldProfileAt(u, s), "#e0c060", 2);
+  drawCurve((u, s) => (targetAt(u, s, s.base) - s.base) * lateralW(u, s), "#62c8ff", 2.5);
+  const marks = [["Bett", q.hw], ["Bank", q.bankEnd], ["Aue alt", q.oldAueEnd], ["Aue neu", q.aueEnd], ["Wall alt", q.oldWallEnd], ["Wall neu", q.aueEnd + ww]];
+  ctx.font = "11px Segoe UI, sans-serif";
+  for (let i = 0; i < marks.length; i++) {
+    const x = xOf(marks[i][1]);
+    ctx.strokeStyle = "rgba(255,255,255,0.2)";
+    ctx.beginPath();
+    ctx.moveTo(x, m);
+    ctx.lineTo(x, H - m);
+    ctx.stroke();
+    ctx.fillStyle = i % 2 ? "#9fb2c3" : "#c9d8e6";
+    ctx.fillText(marks[i][0], x + 3, m + 14 + (i % 3) * 13);
+  }
+  ctx.fillStyle = "#e0c060";
+  ctx.fillText("alt: harte Zonen", m + 10, m + 18);
+  ctx.fillStyle = "#62c8ff";
+  ctx.fillText("neu: ein U (Quintic)", m + 10, m + 36);
+}
+function drawMesh(data) {
+  ctx.save();
+  ctx.fillStyle = "rgba(135,150,165,0.24)";
+  ctx.strokeStyle = "rgba(235,245,255,0.42)";
+  ctx.lineWidth = 0.6;
+  for (let r = 0; r < data.rivers.length; r++) {
+    const smp = data.rivers[r].samples;
+    const step = 4;
+    for (let i = 0; i + step < smp.length; i += step) {
+      const q0 = smp[i];
+      const q1 = smp[i + step];
+      const us0 = [-q0.oldWallEnd, -q0.oldAueEnd, -q0.bankEnd, 0, q0.bankEnd, q0.oldAueEnd, q0.oldWallEnd];
+      const us1 = [-q1.oldWallEnd, -q1.oldAueEnd, -q1.bankEnd, 0, q1.bankEnd, q1.oldAueEnd, q1.oldWallEnd];
+      for (let j = 0; j < us0.length - 1; j++) {
+        const a = [q0.x + q0.nx * us0[j], q0.y + q0.ny * us0[j], q0.base + oldProfileAt(Math.abs(us0[j]), q0)];
+        const b = [q0.x + q0.nx * us0[j + 1], q0.y + q0.ny * us0[j + 1], q0.base + oldProfileAt(Math.abs(us0[j + 1]), q0)];
+        const c = [q1.x + q1.nx * us1[j], q1.y + q1.ny * us1[j], q1.base + oldProfileAt(Math.abs(us1[j]), q1)];
+        const d2 = [q1.x + q1.nx * us1[j + 1], q1.y + q1.ny * us1[j + 1], q1.base + oldProfileAt(Math.abs(us1[j + 1]), q1)];
+        ctx.beginPath();
+        ctx.moveTo(a[0] * K, a[1] * K);
+        ctx.lineTo(b[0] * K, b[1] * K);
+        ctx.lineTo(d2[0] * K, d2[1] * K);
+        ctx.lineTo(c[0] * K, c[1] * K);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo((q0.x - q0.nx * q0.oldWallEnd) * K, (q0.y - q0.ny * q0.oldWallEnd) * K);
+      ctx.lineTo((q1.x - q1.nx * q1.oldWallEnd) * K, (q1.y - q1.ny * q1.oldWallEnd) * K);
+      ctx.moveTo((q0.x + q0.nx * q0.oldWallEnd) * K, (q0.y + q0.ny * q0.oldWallEnd) * K);
+      ctx.lineTo((q1.x + q1.nx * q1.oldWallEnd) * K, (q1.y + q1.ny * q1.oldWallEnd) * K);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function drawScalar(data) {
+  const arr = S.view === "weight" ? data.weight : S.view === "gradient" ? data.gmag : data.lap;
+  let maxv = 0;
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] > maxv) maxv = arr[i];
+  }
+  const scale = Math.max(1e-6, maxv);
+  const px4 = img.data;
+  for (let i = 0; i < arr.length; i++) {
+    let v = S.view === "weight" ? Math.max(0, Math.min(1, arr[i])) : arr[i] / scale;
+    const g = Math.round(255 * Math.max(0, Math.min(1, v)));
+    const o = i * 4;
+    px4[o] = g;
+    px4[o + 1] = g;
+    px4[o + 2] = g;
+    px4[o + 3] = 255;
+  }
+  hctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(hc, 0, 0, PX, PX);
+}
+function drawView(data) {
+  if (S.view === "displacement") {
+    drawDisplacement(data);
+    return;
+  }
+  if (S.view === "weight" || S.view === "gradient" || S.view === "laplacian") {
+    drawScalar(data);
+    return;
+  }
+  if (S.view === "section") {
+    drawSection(data);
+    return;
+  }
+  const d = data.delta;
+  const hgt = data.hgt;
+  const zone = data.zone;
+  const px4 = img.data;
+  if (S.view === "delta") {
+    let maxAbs = 0;
+    for (let i = 0; i < d.length; i++) {
+      const a = Math.abs(d[i]);
+      if (a > maxAbs) maxAbs = a;
+    }
+    const scale = Math.max(0.75, maxAbs);
+    for (let i = 0; i < d.length; i++) {
+      let gv = 128 + 127 * d[i] / scale;
+      if (S.baseShade) {
+        const gx = i % GRID;
+        const gy = Math.floor(i / GRID);
+        const px = (gx + 0.5) * CELL;
+        const py = (gy + 0.5) * CELL;
+        const bx = (baseAt(px + CELL, py) - baseAt(px - CELL, py)) / (2 * CELL);
+        const by = (baseAt(px, py + CELL) - baseAt(px, py - CELL)) / (2 * CELL);
+        let nx = -bx * 12;
+        let ny = -by * 12;
+        let nz = 1;
+        const inv = 1 / Math.hypot(nx, ny, nz);
+        nx *= inv;
+        ny *= inv;
+        nz *= inv;
+        const dot = nx * -0.48 + ny * -0.52 + nz * 0.705;
+        const shade = Math.max(0, Math.min(1, 0.5 + 0.5 * dot));
+        gv += (shade - 0.5) * 18;
+      }
+      const g = Math.max(0, Math.min(255, Math.round(gv)));
+      const o = i * 4;
+      px4[o] = g;
+      px4[o + 1] = g;
+      px4[o + 2] = g;
+      px4[o + 3] = 255;
+    }
+  } else if (S.view === "height") {
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        const i = y * GRID + x;
+        const hl = hgt[x > 0 ? i - 1 : i];
+        const hr = hgt[x < GRID - 1 ? i + 1 : i];
+        const hu = hgt[y > 0 ? i - GRID : i];
+        const hd = hgt[y < GRID - 1 ? i + GRID : i];
+        let nx = -(hr - hl) / (2 * CELL) * 8;
+        let ny = -(hd - hu) / (2 * CELL) * 8;
+        let nz = 1;
+        const inv = 1 / Math.hypot(nx, ny, nz);
+        nx *= inv;
+        ny *= inv;
+        nz *= inv;
+        const dot = nx * -0.48 + ny * -0.52 + nz * 0.705;
+        const g = Math.max(0, Math.min(255, Math.round(30 + 205 * Math.max(0, dot))));
+        const o = i * 4;
+        px4[o] = g;
+        px4[o + 1] = g;
+        px4[o + 2] = g;
+        px4[o + 3] = 255;
+      }
+    }
+  } else {
+    const cols = [[38, 92, 132], [186, 164, 96], [96, 138, 84], [146, 112, 82]];
+    for (let i = 0; i < zone.length; i++) {
+      const z = zone[i];
+      const o = i * 4;
+      if (z === 255) {
+        px4[o] = 66;
+        px4[o + 1] = 70;
+        px4[o + 2] = 75;
+      } else {
+        px4[o] = cols[z][0];
+        px4[o + 1] = cols[z][1];
+        px4[o + 2] = cols[z][2];
+      }
+      px4[o + 3] = 255;
+    }
+  }
+  hctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(hc, 0, 0, PX, PX);
+  if (S.render === "mesh" && S.view === "height") drawMesh(data);
+}
+function drawOverlay(rivers, data) {
+  if (S.centerline) {
+    ctx.strokeStyle = "#ff6257";
+    ctx.lineWidth = 1;
+    for (let r = 0; r < rivers.length; r++) {
+      const smp = rivers[r].samples;
+      ctx.beginPath();
+      for (let i = 0; i < smp.length; i++) {
+        const q = smp[i];
+        if (i) ctx.lineTo(q.x * K, q.y * K);
+        else ctx.moveTo(q.x * K, q.y * K);
+      }
+      ctx.stroke();
+    }
+  }
+  if (!S.debug) return;
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  for (let r = 0; r < rivers.length; r++) {
+    const smp = rivers[r].samples;
+    for (let i = 0; i < smp.length; i += 25) {
+      const q = smp[i];
+      ctx.moveTo((q.x - q.nx * 10) * K, (q.y - q.ny * 10) * K);
+      ctx.lineTo((q.x + q.nx * 10) * K, (q.y + q.ny * 10) * K);
+    }
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,75,75,0.75)";
+  ctx.lineWidth = 0.8;
+  for (let r = 0; r < rivers.length; r++) {
+    const smp = rivers[r].samples;
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.beginPath();
+      for (let i = 0; i < smp.length; i++) {
+        const q = smp[i];
+        const af = side > 0 ? q.asP : q.asN;
+        const we = q.bankEnd + (q.wallEnd - q.bankEnd) * af;
+        const sx = (q.x + q.nx * we * side) * K;
+        const sy = (q.y + q.ny * we * side) * K;
+        if (i) ctx.lineTo(sx, sy);
+        else ctx.moveTo(sx, sy);
+      }
+      ctx.stroke();
+    }
+  }
+  const cols = ["#ff4b4b", "#ffd23f", "#111111"];
+  for (let k = 0; k < data.prio.order.length && k < 3; k++) {
+    const o = data.prio.order[k];
+    ctx.fillStyle = cols[k];
+    ctx.beginPath();
+    ctx.arc(o.fx * K, o.fy * K, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function render() {
+  readControls();
+  const t0 = performance.now();
+  const data = computeGrid();
+  drawView(data);
+  drawOverlay(data.rivers, data);
+  const ms = performance.now() - t0;
+  const tstr = S.shot ? "Zeit (shot)" : "Zeit " + ms.toFixed(0) + " ms";
+  const names = ["A", "B", "C", "D"];
+  const top = data.prio.order.length ? data.prio.order[0] : null;
+  const next = data.prio.order[1];
+  let dom = "Dominanz: -";
+  if (top) {
+    const cmp = next ? (Math.abs(top.size - next.size) <= 1e-9 ? " = " : " > ") : "";
+    dom = "Dominanz: " + (names[top.i] || String(top.i + 1)) +
+      " (Kanal " + top.size.toFixed(1) + (next ? cmp + next.size.toFixed(1) : "") + " m" +
+      (data.prio.equal ? ", Gleichstand " + data.prio.reason : "") + ")";
+  }
+  const aueW = S.aue * S.aueFactor * S.scale;
+  $("dominance").textContent = dom +
+    " - maxCut " + data.maxCut.toFixed(2) + " / maxFill " + data.maxFill.toFixed(2) +
+    " - f " + (aueW * S.influence).toFixed(1) + " m - edge " + data.edgeD.toFixed(2) +
+    " - C " + S.cMax + " / F " + S.fMax +
+    " - beide " + (data.bothShare * 100).toFixed(1) + "% - filled " +
+    (data.filledShare * 100).toFixed(1) + "% - " + S.render +
+    (TERRAIN.active ? " - terrain" : "");
+  $("metrics").textContent = tstr +
+    " - Delta min " + data.minD.toFixed(2) +
+    " m / max " + data.maxD.toFixed(2) +
+    " m - maxGrad " + data.grad.toFixed(3) +
+    " m/m - maxKnick " + data.knick.toFixed(3) +
+    " m - Grid " + GRID + "x" + GRID + " - " + S.view;
+}
