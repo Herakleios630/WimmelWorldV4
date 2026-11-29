@@ -32,6 +32,19 @@
     seaLevel: 0,
   };
 
+  const MATERIAL = {
+    GRASS: 0,
+    DIRT: 1,
+    ROCK: 2,
+    SAND: 3,
+    MUD: 4,
+    GRAVEL: 5,
+    SNOW: 6,
+    WATER: 7,
+  };
+  const MATERIAL_NAMES = ['grass', 'dirt', 'rock', 'sand', 'mud', 'gravel', 'snow', 'water'];
+  const WATER_COVERAGE_THRESHOLD = 0.5;
+
   function hashNumber(hash, value, scale) {
     hash ^= Math.round(value * scale) & 0xffffffff;
     hash = Math.imul(hash, FNV_PRIME);
@@ -357,6 +370,7 @@
     const lakeGridOk = !!lakeGrid && !!lakeLevels
       && lakeGrid.length === core.res * core.res;
     const waterMask = new Uint8Array(res * res);
+    const waterLevelBase = new Float32Array(res * res);
     let lakeCells = 0;
     let seaCells = 0;
     let shoreCells = 0;
@@ -392,6 +406,7 @@
         }
         const p = gy * res + gx;
         const level = lakeLevel === null ? seaLevel : lakeLevel;
+        waterLevelBase[p] = level * verticalScaleMeters;
         if (baseHeights[p] <= level + maskTol) {
           waterMask[p] = 1;
           if (lakeLevel === null) seaCells++;
@@ -423,6 +438,88 @@
       }
     }
 
+    const cellCount = res * res;
+    const slopeField = new Float32Array(cellCount);
+    const slopeScale = verticalScaleMeters / (2 * cellM);
+    for (let gy = 0; gy < res; gy++) {
+      const yt = gy > 0 ? gy - 1 : gy;
+      const yb = gy < res - 1 ? gy + 1 : gy;
+      for (let gx = 0; gx < res; gx++) {
+        const xl = gx > 0 ? gx - 1 : gx;
+        const xr = gx < res - 1 ? gx + 1 : gx;
+        const dx = (carved.height[gy * res + xr]
+          - carved.height[gy * res + xl]) * slopeScale;
+        const dy = (carved.height[yb * res + gx]
+          - carved.height[yt * res + gx]) * slopeScale;
+        slopeField[gy * res + gx] = Math.sqrt(dx * dx + dy * dy);
+      }
+    }
+
+    const waterLevel = new Float32Array(cellCount);
+    const waterCoverage = new Float32Array(cellCount);
+    const waterDepth = new Float32Array(cellCount);
+    const flow = new Float32Array(cellCount);
+    const material = new Uint8Array(cellCount);
+    const materialCounts = new Array(MATERIAL_NAMES.length).fill(0);
+    let layerWaterCells = 0;
+    let layerDepthCells = 0;
+    for (let p = 0; p < cellCount; p++) {
+      const riverCoverage = riverWater.waterCoverage[p];
+      const riverLevel = riverCoverage > 0 ? riverWater.waterSurface[p] : -1;
+      const maskWet = waterMask[p] === 1;
+      const coverage = Math.max(riverCoverage, maskWet ? 1 : 0);
+      let level = maskWet ? waterLevelBase[p] : -1;
+      if (riverLevel > level) level = riverLevel;
+      waterCoverage[p] = coverage;
+      if (coverage > 0 && level >= 0) {
+        const bed = carved.height[p] * verticalScaleMeters;
+        let depth = level - bed;
+        if (coverage >= WATER_COVERAGE_THRESHOLD && depth < maskTol * verticalScaleMeters) {
+          depth = maskTol * verticalScaleMeters;
+        }
+        waterLevel[p] = level;
+        waterDepth[p] = depth > 0 ? depth : 0;
+        if (waterDepth[p] > 0) layerDepthCells++;
+      } else {
+        waterLevel[p] = -1;
+        waterDepth[p] = 0;
+      }
+      const edgeIndex = riverWater.waterEdge[p];
+      if (edgeIndex >= 0 && edges[edgeIndex]) {
+        flow[p] = edges[edgeIndex].volume * Math.min(1, riverCoverage);
+      }
+      let id;
+      if (coverage >= WATER_COVERAGE_THRESHOLD) {
+        id = MATERIAL.WATER;
+        layerWaterCells++;
+      } else {
+        const zone = carved.zone[p];
+        const h = carved.height[p];
+        const slope = slopeField[p];
+        if (zone === carve.ZONE.CORE) id = MATERIAL.GRAVEL;
+        else if (zone === carve.ZONE.BANK) id = MATERIAL.SAND;
+        else if (slope >= 0.55) id = MATERIAL.ROCK;
+        else if (h >= 0.86) id = MATERIAL.SNOW;
+        else if (slope >= 0.22) id = MATERIAL.DIRT;
+        else if (h <= 0.012) id = MATERIAL.SAND;
+        else if (zone === carve.ZONE.FLOODPLAIN || (h <= 0.035 && slope < 0.08)) {
+          id = MATERIAL.MUD;
+        } else id = MATERIAL.GRASS;
+      }
+      material[p] = id;
+      materialCounts[id]++;
+    }
+    let layerHash = hydro.hashString(FNV_OFFSET,
+      'n6e-layer:' + String(profile.profileHash || ''));
+    for (let i = 0; i < cellCount; i += 17) {
+      layerHash = hashNumber(layerHash, waterLevel[i], 1000);
+      layerHash = hashNumber(layerHash, waterCoverage[i], 1000);
+      layerHash = hashNumber(layerHash, waterDepth[i], 1000);
+      layerHash = hashNumber(layerHash, flow[i], 1000);
+      layerHash = mix(layerHash, material[i]);
+    }
+    layerHash = hydro.hex8(layerHash);
+
     let hash = hydro.hashString(FNV_OFFSET, 'n6b:' + String(profile.profileHash || ''));
     hash = hashNumber(hash, res, 1);
     hash = hashNumber(hash, xM, 1);
@@ -441,6 +538,16 @@
     for (let i = 0; i < waterMask.length; i += 37) {
       hash = mix(hash, waterMask[i]);
     }
+    for (let i = 0; i < cellCount; i += 31) {
+      hash = hashNumber(hash, waterLevel[i], 1000);
+      hash = hashNumber(hash, waterCoverage[i], 1000);
+      hash = hashNumber(hash, waterDepth[i], 1000);
+      hash = mix(hash, material[i]);
+    }
+    for (let i = 0; i < materialCounts.length; i++) {
+      hash = hashNumber(hash, materialCounts[i], 1);
+    }
+    hash = hydro.hashString(hash, layerHash);
     hash = hashNumber(hash, lakeCells, 1);
     hash = hashNumber(hash, seaCells, 1);
     hash = hashNumber(hash, shoreCells, 1);
@@ -454,6 +561,21 @@
       height: carved.height,
       zone: carved.zone,
       water: riverWater,
+      waterLayer: {
+        waterLevel: waterLevel,
+        waterCoverage: waterCoverage,
+        waterDepth: waterDepth,
+        flow: flow,
+        material: material,
+        materialNames: MATERIAL_NAMES,
+        waterCoverageThreshold: WATER_COVERAGE_THRESHOLD,
+        layerHash: layerHash,
+        metrics: {
+          waterCells: layerWaterCells,
+          depthCells: layerDepthCells,
+          materialCounts: materialCounts,
+        },
+      },
       localEdges: edges,
       localRes: res,
       localWorldMeters: sizeM,
@@ -474,6 +596,8 @@
         mpp: mpp,
         edgeCount: edges.length,
         bandCells: bandCells,
+        layerWaterCells: layerWaterCells,
+        materialCounts: materialCounts,
         buildMs: Date.now() - started,
       },
     };
@@ -482,6 +606,9 @@
   return {
     WORLD_METERS: WORLD_METERS,
     DEFAULTS: DEFAULTS,
+    MATERIAL: MATERIAL,
+    MATERIAL_NAMES: MATERIAL_NAMES,
+    WATER_COVERAGE_THRESHOLD: WATER_COVERAGE_THRESHOLD,
     sampleBicubic: sampleBicubic,
     sampleMonotone: sampleMonotone,
     buildDetailWindow: buildDetailWindow,

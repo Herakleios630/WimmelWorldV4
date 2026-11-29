@@ -20,7 +20,9 @@
   const SIZE_M = 1000;
   const OVERLAP_M = 200;
   const WORLD_METERS = detailApi.WORLD_METERS;
-  const WATER_ARRAYS = chunkApi.WATER_ARRAYS;
+  const RIVER_ARRAYS = chunkApi.RIVER_ARRAYS;
+  const LAYER_ARRAYS = chunkApi.LAYER_ARRAYS;
+  const MATERIAL = detailApi.MATERIAL;
   const failures = [];
   const carveFailures = [];
 
@@ -104,21 +106,32 @@
     const height = arrayDiff(aoiA.height, aoiB.height, common);
     const coverage = arrayDiff(aoiA.water.waterCoverage, aoiB.water.waterCoverage, common);
     const band = bandMismatches(aoiA.water.waterBand, aoiB.water.waterBand, common);
+    const level = arrayDiff(aoiA.waterLayer.waterLevel, aoiB.waterLayer.waterLevel, common);
+    const layerCoverage = arrayDiff(aoiA.waterLayer.waterCoverage,
+      aoiB.waterLayer.waterCoverage, common);
+    const depth = arrayDiff(aoiA.waterLayer.waterDepth, aoiB.waterLayer.waterDepth, common);
+    const flow = arrayDiff(aoiA.waterLayer.flow, aoiB.waterLayer.flow, common);
+    const material = bandMismatches(aoiA.waterLayer.material,
+      aoiB.waterLayer.material, common);
     check(height.maxDiff === 0 || height.maxDiff < 1e-5, label + ' height overlap diff',
       height.maxDiff + ' over=' + height.mismatches);
     check(band === 0, label + ' waterBand overlap exact', band);
     check(coverage.maxDiff === 0 || coverage.maxDiff < 1e-5,
       label + ' coverage overlap diff', coverage.maxDiff + ' over=' + coverage.mismatches);
-    console.log('INFO ' + label + ' commonCells=' + common.length
-      + ' heightMaxDiff=' + height.maxDiff
-      + ' coverageMaxDiff=' + coverage.maxDiff
-      + ' bandMismatches=' + band);
-    return {
-      cells: common.length,
-      heightMaxDiff: height.maxDiff,
-      coverageMaxDiff: coverage.maxDiff,
-      bandMismatches: band,
-    };
+    check(level.maxDiff === 0 || level.maxDiff < 1e-5, label + ' level overlap diff',
+      level.maxDiff);
+    check(layerCoverage.maxDiff === 0 || layerCoverage.maxDiff < 1e-5,
+      label + ' layer coverage overlap diff', layerCoverage.maxDiff);
+    check(depth.maxDiff === 0 || depth.maxDiff < 1e-4, label + ' depth overlap diff',
+      depth.maxDiff);
+    check(flow.maxDiff === 0 || flow.maxDiff < 1e-3, label + ' flow overlap diff',
+      flow.maxDiff);
+    console.log('INFO ' + label + ' cells=' + common.length + ' h=' + height.maxDiff
+      + ' cov=' + coverage.maxDiff + ' band=' + band + ' level=' + level.maxDiff
+      + ' mat=' + material);
+    return { cells: common.length, heightMaxDiff: height.maxDiff,
+      coverageMaxDiff: coverage.maxDiff, bandMismatches: band,
+      levelMaxDiff: level.maxDiff, materialMismatches: material };
   }
 
   function chunkChecks(aoi, tag) {
@@ -126,27 +139,38 @@
     const chunk = chunkApi.extractChunk(aoi, { x: 0, y: 0, size: size });
     let heightDiff = 0;
     let zoneDiff = 0;
-    const waterDiff = {};
-    for (let i = 0; i < WATER_ARRAYS.length; i++) waterDiff[WATER_ARRAYS[i]] = 0;
+    const riverDiff = {};
+    for (let i = 0; i < RIVER_ARRAYS.length; i++) riverDiff[RIVER_ARRAYS[i]] = 0;
+    const layerDiff = {};
+    for (let i = 0; i < LAYER_ARRAYS.length; i++) layerDiff[LAYER_ARRAYS[i]] = 0;
     for (let cy = 0; cy < size; cy++) {
       for (let cx = 0; cx < size; cx++) {
         const li = cy * size + cx;
         const ai = cy * aoi.res + cx;
         if (chunk.height[li] !== aoi.height[ai]) heightDiff++;
         if (chunk.zone[li] !== aoi.zone[ai]) zoneDiff++;
-        for (let w = 0; w < WATER_ARRAYS.length; w++) {
-          const name = WATER_ARRAYS[w];
-          if (chunk[name][li] !== aoi.water[name][ai]) waterDiff[name]++;
+        for (let w = 0; w < RIVER_ARRAYS.length; w++) {
+          const name = RIVER_ARRAYS[w];
+          if (chunk[name][li] !== aoi.water[name][ai]) riverDiff[name]++;
+        }
+        for (let w = 0; w < LAYER_ARRAYS.length; w++) {
+          const name = LAYER_ARRAYS[w];
+          if (chunk[name][li] !== aoi.waterLayer[name][ai]) layerDiff[name]++;
         }
       }
     }
-    let waterClean = true;
-    for (let w = 0; w < WATER_ARRAYS.length; w++) {
-      if (waterDiff[WATER_ARRAYS[w]] !== 0) waterClean = false;
+    let riverClean = true;
+    for (let w = 0; w < RIVER_ARRAYS.length; w++) {
+      if (riverDiff[RIVER_ARRAYS[w]] !== 0) riverClean = false;
+    }
+    let layerClean = true;
+    for (let w = 0; w < LAYER_ARRAYS.length; w++) {
+      if (layerDiff[LAYER_ARRAYS[w]] !== 0) layerClean = false;
     }
     check(heightDiff === 0, tag + ' chunk 69 height identical', heightDiff);
     check(zoneDiff === 0, tag + ' chunk 69 zone identical', zoneDiff);
-    check(waterClean, tag + ' chunk 69 water identical', JSON.stringify(waterDiff));
+    check(riverClean, tag + ' chunk 69 river water identical', JSON.stringify(riverDiff));
+    check(layerClean, tag + ' chunk 69 layer identical', JSON.stringify(layerDiff));
     check(/^[0-9a-f]{8}$/.test(chunk.chunkHash), tag + ' chunk hash format', chunk.chunkHash);
 
     const span = 3;
@@ -155,22 +179,29 @@
     const total = span * chunkSize;
     let wHeightDiff = 0;
     let wZoneDiff = 0;
-    let wWaterDiff = 0;
+    let wRiverDiff = 0;
+    let wLayerDiff = 0;
     for (let y = 0; y < total; y++) {
       for (let x = 0; x < total; x++) {
         const wi = y * total + x;
         const ai = y * aoi.res + x;
         if (window.height[wi] !== aoi.height[ai]) wHeightDiff++;
         if (window.zone[wi] !== aoi.zone[ai]) wZoneDiff++;
-        for (let w = 0; w < WATER_ARRAYS.length; w++) {
-          if (window[WATER_ARRAYS[w]][wi] !== aoi.water[WATER_ARRAYS[w]][ai]) wWaterDiff++;
+        for (let w = 0; w < RIVER_ARRAYS.length; w++) {
+          const name = RIVER_ARRAYS[w];
+          if (window[name][wi] !== aoi.water[name][ai]) wRiverDiff++;
+        }
+        for (let w = 0; w < LAYER_ARRAYS.length; w++) {
+          const name = LAYER_ARRAYS[w];
+          if (window[name][wi] !== aoi.waterLayer[name][ai]) wLayerDiff++;
         }
       }
     }
     check(window.res === 207, tag + ' 3x3 window 207', window.res);
     check(wHeightDiff === 0, tag + ' 3x3 height identical', wHeightDiff);
     check(wZoneDiff === 0, tag + ' 3x3 zone identical', wZoneDiff);
-    check(wWaterDiff === 0, tag + ' 3x3 water identical', wWaterDiff);
+    check(wRiverDiff === 0, tag + ' 3x3 river water identical', wRiverDiff);
+    check(wLayerDiff === 0, tag + ' 3x3 layer identical', wLayerDiff);
     check(window.chunks.length === 9, tag + ' 3x3 chunk list', window.chunks.length);
     let chunkHashOk = true;
     for (let i = 0; i < window.chunks.length; i++) {
@@ -182,10 +213,59 @@
     console.log('INFO ' + tag + ' chunk69Hash=' + chunk.chunkHash
       + ' window207Hash=' + window.windowHash
       + ' chunkHeightDiff=' + heightDiff
-      + ' windowHeightDiff=' + wHeightDiff);
+      + ' windowHeightDiff=' + wHeightDiff
+      + ' windowLayerDiff=' + wLayerDiff);
     return chunk;
   }
-
+  function layerChecks(aoi, tag) {
+    const layer = aoi.waterLayer;
+    const count = aoi.res * aoi.res;
+    check(!!layer && !!layer.waterLevel && !!layer.waterCoverage
+      && !!layer.waterDepth && !!layer.flow && !!layer.material,
+      tag + ' water layer arrays');
+    if (!layer) return null;
+    for (let i = 0; i < LAYER_ARRAYS.length; i++) {
+      check(layer[LAYER_ARRAYS[i]].length === count,
+        tag + ' layer length ' + LAYER_ARRAYS[i]);
+    }
+    check(/^[0-9a-f]{8}$/.test(layer.layerHash), tag + ' layerHash format', layer.layerHash);
+    const counts = [0, 0, 0, 0, 0, 0, 0, 0];
+    const threshold = layer.waterCoverageThreshold;
+    let badId = 0;
+    let waterMaterial = 0;
+    let materialWater = 0;
+    let covMismatch = 0;
+    let depthBad = 0;
+    let levelBad = 0;
+    let flowBad = 0;
+    for (let i = 0; i < count; i++) {
+      const id = layer.material[i];
+      if (id < 0 || id >= counts.length) badId++;
+      else counts[id]++;
+      const wet = layer.waterCoverage[i] >= threshold;
+      const expected = aoi.water.waterBand[i] === 1 || aoi.waterMask[i] === 1;
+      if (wet !== expected) covMismatch++;
+      if (!wet) continue;
+      if (id === MATERIAL.WATER) waterMaterial++;
+      else materialWater++;
+      if (!(layer.waterDepth[i] > 0)) depthBad++;
+      if (!(layer.waterLevel[i] >= 0)) levelBad++;
+      if (!(layer.flow[i] >= 0)) flowBad++;
+    }
+    check(covMismatch === 0, tag + ' layer wet only channel/lake', covMismatch);
+    check(badId === 0, tag + ' material ids valid 0..7', badId);
+    check(materialWater === 0, tag + ' water material only on water', materialWater);
+    check(waterMaterial > 0, tag + ' water material cells', waterMaterial);
+    check(waterMaterial === layer.metrics.waterCells, tag + ' layer water cell count',
+      waterMaterial + '/' + layer.metrics.waterCells);
+    check(depthBad === 0, tag + ' layer waterDepth > 0', depthBad);
+    check(levelBad === 0, tag + ' layer waterLevel >= 0', levelBad);
+    check(flowBad === 0, tag + ' layer flow >= 0', flowBad);
+    console.log('INFO ' + tag + ' layer waterCells=' + waterMaterial
+      + ' materials=' + counts.join('/') + ' layerHash=' + layer.layerHash
+      + ' covMismatch=' + covMismatch + ' depthBad=' + depthBad);
+    return { waterCells: waterMaterial, counts: counts };
+  }
   function crossSection(aoi) {
     const res = aoi.res;
     const cx = res / 2;
@@ -481,7 +561,8 @@
   }
 
   function fileChecks() {
-    const files = ['detail.js', 'aoi.js', 'chunk.js', 'verify_detail.js'];
+    const files = ['detail.js', 'aoi.js', 'chunk.js', 'views.js', 'render.js',
+      'ui.js', 'index.html', 'verify_detail.js'];
     for (let i = 0; i < files.length; i++) {
       const file = path.join(__dirname, files[i]);
       const buf = fs.readFileSync(file);
@@ -599,7 +680,6 @@
   check(/^[0-9a-f]{8}$/.test(aoi.carveHash), 'carveHash format', aoi.carveHash);
   check(/^[0-9a-f]{8}$/.test(aoi.waterHash), 'waterHash format', aoi.waterHash);
   check(/^[0-9a-f]{8}$/.test(aoi.aoiHash), 'aoiHash format', aoi.aoiHash);
-
   const aueScan = riverProfile.aueOverlapScan(
     aoi.localEdges, aoi.localRes, aoi.localWorldMeters, 1);
   check(aoi.localEdges.length === aoi.metrics.edgeCount,
@@ -628,7 +708,12 @@
       && lakeMaskStats.oldBoundary > 0, 'lake mask reference',
       lakeMaskStats ? lakeMaskStats.lake + '/' + lakeMaskStats.oldBoundary : 'null');
   }
+  const chunkStarted = Date.now();
   chunkChecks(aoi, 'aoi');
+  const chunkMs = Date.now() - chunkStarted;
+  check(chunkMs < 1000, 'chunk 3x3 under 1 s', chunkMs + 'ms');
+  const layerStats = layerChecks(aoi, 'aoi');
+  check(buildMs < 2000, 'aoi build under 2 s', buildMs + 'ms');
 
   const aoiB = aoiApi.buildAoi(chain.core, chain.profile,
     Object.assign({}, baseOptions, { xM: window.xM + OVERLAP_M }));
@@ -649,6 +734,16 @@
     }
   }
   check(maskMismatch === 0, 'waterMask deterministic', maskMismatch);
+  let layerMismatch = 0;
+  for (let w = 0; w < LAYER_ARRAYS.length; w++) {
+    const name = LAYER_ARRAYS[w];
+    for (let i = 0; i < aoi.waterLayer[name].length; i++) {
+      if (repeat.waterLayer[name][i] !== aoi.waterLayer[name][i]) layerMismatch++;
+    }
+  }
+  check(layerMismatch === 0, 'water layer deterministic', layerMismatch);
+  check(repeat.waterLayer.layerHash === aoi.waterLayer.layerHash,
+    'layerHash deterministic', repeat.waterLayer.layerHash + '/' + aoi.waterLayer.layerHash);
 
   const section = crossSection(aoi);
   carveCheck(section !== null, 'cross-section found');
@@ -665,18 +760,18 @@
   }
 
   const totalMs = Date.now() - t0;
-  console.log('INFO cells=' + (aoi.res * aoi.res)
-    + ' waterCells=' + stats.band
-    + ' zones=' + stats.zones.join('/')
-    + ' detailHash=' + aoi.detailHash
-    + ' carveHash=' + aoi.carveHash
-    + ' waterHash=' + aoi.waterHash
-    + ' aoiHash=' + aoi.aoiHash
-    + ' edgeCount=' + aoi.metrics.edgeCount
-    + ' buildMs=' + buildMs
-    + ' detailMs=' + aoi.metrics.buildMs
-    + ' rssMb=' + rssMb.toFixed(1)
-    + ' totalMs=' + totalMs);
+  console.log('INFO cells=' + (aoi.res * aoi.res) + ' waterCells=' + stats.band
+    + ' zones=' + stats.zones.join('/') + ' detailHash=' + aoi.detailHash
+    + ' carveHash=' + aoi.carveHash + ' waterHash=' + aoi.waterHash
+    + ' layerHash=' + aoi.waterLayer.layerHash + ' aoiHash=' + aoi.aoiHash
+    + ' edgeCount=' + aoi.metrics.edgeCount + ' buildMs=' + buildMs
+    + ' chunkMs=' + chunkMs + ' detailMs=' + aoi.metrics.buildMs
+    + ' rssMb=' + rssMb.toFixed(1) + ' totalMs=' + totalMs);
+  if (layerStats) {
+    console.log('INFO layer waterCells=' + layerStats.waterCells
+      + ' materials=' + layerStats.counts.join('/')
+      + ' depthCells=' + aoi.waterLayer.metrics.depthCells);
+  }
   if (maskStats) {
     console.log('INFO mask lake=' + maskStats.lake + ' sea=' + maskStats.sea
       + ' shore=' + maskStats.shore + ' maxStep=' + maskStats.maxStep.toFixed(5)

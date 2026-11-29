@@ -190,3 +190,26 @@ Offen / als Nächstes:
   `quick-check under 30s` als carve-bedingten Fail. `verify_detail` meldet
   weiterhin `CARVE_FAIL 2` (Aue-/Bank-Ordnung Richtung 0, downstream) sowie
   eine window-bedingte Height-Differenz von 1,7e-6 m (Toleranz jetzt 1e-5).
+
+## N6e: 1-m-Water-Layer + Material + Chunk-View (2026-11-29)
+
+- `detail.js` gibt zusaetzlich `waterLayer` aus: `waterLevel` (m, N5 +
+  See-/Meeresspiegel), `waterCoverage` (`max(N5, waterMask)`), `waterDepth`
+  (`max(0, level-bed)`, Wasser-Minimum 0,05 m), `flow` und `material`
+  (`Uint8Array`). Height bleibt Bett/Bank/Aue; RiverNet/Carve/Water-Rechnung
+  unveraendert.
+- Material-IDs: `0 grass, 1 dirt, 2 rock, 3 sand, 4 mud, 5 gravel, 6 snow,
+  7 water`; Wasser ab `coverage >= 0.5`. `render.js` zeichnet Wasser als
+  flache Tile (Tiefenfarbe, kein Hillshade), Seen/Meer aus dem Layer, Ufer
+  geblendet; `ui.js`/`index.html` haben den Umschalter Material/Height/Water.
+- AOI 1000x1000 bei 1 m; Chunk 69x69 und 3x3-Fenster 207x207 als 1:1-Crop
+  fuer height/zone/waterLevel/coverage/depth/flow/material.
+- Gemessen Seed 7, 1024: `detailHash 703c22e9`, `layerHash 2beff2f9`,
+  `aoiHash 68d6475d`, Chunk `5b93e804`, Window `4d0a0476`; 34.893
+  Wasserzellen, Material `grass 576419/dirt 60556/rock 12375/sand 265369/
+  mud 49539/gravel 849/snow 0/water 34893`; AOI 968 ms, Chunk 18 ms.
+  Overlap height 6,0e-7/1,7e-6, coverage/band/level 0, Depth max 4,5e-5 m,
+  Material 15/342 Zellen (Klassifikationskante). `verify_render` RENDER_OK.
+- Screenshots: `poc/world-v2/shots/w2_tile_detail_1km.png` und
+  `w2_tile_chunks_3x3.png`. Offen: bekannte `CARVE_FAIL 2`-Cross-Section-
+  Gates (nicht Teil dieser Layer-Aenderung).

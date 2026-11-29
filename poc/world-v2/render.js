@@ -20,6 +20,17 @@
     { h: 1.000, c: [255, 255, 255] },
   ];
 
+  const MATERIAL_COLORS = [
+    [96, 132, 74],
+    [128, 104, 72],
+    [128, 126, 124],
+    [206, 192, 146],
+    [96, 110, 80],
+    [146, 142, 128],
+    [238, 242, 246],
+    [64, 118, 176],
+  ];
+
   const SHORE_COLOR = [150, 196, 220];
   const DEEP_WATER = [36, 78, 140];
   const SHALLOW_WATER = [70, 132, 178];
@@ -46,6 +57,11 @@
       }
     }
     return last.c;
+  }
+
+  function materialColor(id) {
+    const color = MATERIAL_COLORS[id];
+    return color || MATERIAL_COLORS[0];
   }
 
   function waterColor(depth) {
@@ -77,6 +93,11 @@
     return ('00000000' + s).slice(-8);
   }
 
+  function layerField(layer, name, res) {
+    if (!layer || !layer[name] || layer[name].length !== res * res) return null;
+    return layer[name];
+  }
+
   function renderWorld(model, options) {
     if (!model) throw new Error('render: model required');
     const opts = options || {};
@@ -91,12 +112,22 @@
       || water.waterCoverage.length !== res * res) {
       throw new Error('render: water band/coverage must be res*res');
     }
+    const mode = opts.mode === 'material' || opts.mode === 'height' || opts.mode === 'water'
+      ? opts.mode : 'height';
     const depthField = water.waterDepth && water.waterDepth.length === res * res
       ? water.waterDepth : null;
     const shoreField = water.shore && water.shore.length === res * res
       ? water.shore : null;
     const lakeField = model.lakeMask && model.lakeMask.length === res * res
       ? model.lakeMask : null;
+    const material = model.material && model.material.length === res * res
+      ? model.material : null;
+    const layer = model.waterLayer || null;
+    const layerLevel = layerField(layer, 'waterLevel', res);
+    const layerCoverage = layerField(layer, 'waterCoverage', res);
+    const layerDepth = layerField(layer, 'waterDepth', res);
+    const threshold = layer && layer.waterCoverageThreshold > 0
+      ? layer.waterCoverageThreshold : 0.5;
 
     const worldMeters = opts.worldMeters > 0 ? opts.worldMeters : WORLD_METERS;
     const metersPerPixel = worldMeters / res;
@@ -109,6 +140,7 @@
 
     let waterPixels = 0;
     let shorePixels = 0;
+    let waterMaterialPixels = 0;
     let minH = Infinity;
     let maxH = -Infinity;
 
@@ -121,7 +153,16 @@
         if (h < minH) minH = h;
         if (h > maxH) maxH = h;
 
-        const base = terrainColor(h);
+        let base;
+        if (mode === 'material' && material) {
+          base = materialColor(material[p]);
+        } else if (mode === 'water') {
+          const c = terrainColor(h);
+          const g = (c[0] + c[1] + c[2]) / 3;
+          base = [g * 0.82, g * 0.88, g * 0.92];
+        } else {
+          base = terrainColor(h);
+        }
         const xl = x > 0 ? x - 1 : x;
         const xr = x < res - 1 ? x + 1 : x;
         const dx = blurred[y * res + xr] - blurred[y * res + xl];
@@ -130,13 +171,31 @@
         const ny = -dy * gradientScale;
         const inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
         const dot = (nx * Lx + ny * Ly + Lz) * inv;
-        const shade = 0.55 + 0.55 * (dot > 0 ? dot : 0);
+        const shadeAmt = mode === 'water' ? 0.35 : 0.55;
+        const shade = 0.55 + shadeAmt * (dot > 0 ? dot : 0);
 
         let r = base[0] * shade;
         let g = base[1] * shade;
         let b = base[2] * shade;
 
-        if (water.waterBand[p]) {
+        if (layerCoverage && layerLevel) {
+          const coverage = layerCoverage[p];
+          if (coverage >= threshold) {
+            waterPixels++;
+            const depth = layerDepth ? layerDepth[p] : 0;
+            const wc = waterColor(depth);
+            r = wc[0];
+            g = wc[1];
+            b = wc[2];
+            if (material && material[p] === 7) waterMaterialPixels++;
+          } else if (coverage > 0) {
+            shorePixels++;
+            const a = clamp01(coverage) * 0.5;
+            r = r * (1 - a) + SHORE_COLOR[0] * a;
+            g = g * (1 - a) + SHORE_COLOR[1] * a;
+            b = b * (1 - a) + SHORE_COLOR[2] * a;
+          }
+        } else if (water.waterBand[p]) {
           waterPixels++;
           const a = clamp01(water.waterCoverage[p]);
           const wc = waterColor(depthField ? depthField[p] : 2);
@@ -176,10 +235,12 @@
       width: res,
       height: res,
       hash: hex8(hash),
+      mode: mode,
       metrics: {
         waterPixels: waterPixels,
         landPixels: res * res - waterPixels,
         shorePixels: shorePixels,
+        waterMaterialPixels: waterMaterialPixels,
         minH: minH,
         maxH: maxH,
       },
@@ -189,8 +250,10 @@
 
   return {
     WORLD_METERS: WORLD_METERS,
+    MATERIAL_COLORS: MATERIAL_COLORS,
     renderWorld: renderWorld,
     terrainColor: terrainColor,
+    materialColor: materialColor,
     waterColor: waterColor,
   };
 });

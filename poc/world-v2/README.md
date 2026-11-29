@@ -696,3 +696,48 @@ overlay is closed in the final state. The cancel path is checked with
 Gemessen Seed 7 (512/1024): carveHash `1713efbd`/`98693d9d`, profileHash `634a09d0`/`05cd78b0`, `ribbonEdges` `2.699`/`2.600`, `ribbonSamples` `362.282`/`345.770`, `ribbonVertices` `5.434.230`/`5.186.550`, `ribbonTriangles` `10.068.324`/`9.608.760`, `sStepM` `2.0`, `overlapCells` `6.222`/`8.416`, `outsideTouched` `0`/`0`, `zoneCounts` core/bank/flood/wall `4595/177/5374/1784` bzw. `10734/434/9410/6226`, `touched` `11.930`/`26.799`, `carveMs` `680`/`1151`. Produktions-Cross-Section `orderBad=0`, F-Fehler `<=0.0219 m`, 18/18 auf Hangkanten. Synthetik `maxCrossErrM=0.00002`, Aue-Gesamtbreite `90 m = floodplainWidth`, Kink-Ring `0.02003 m`, gerader Arm-Wall-Step `0.0533 m`. 1-m-Floodplain `3510/2990` Zellen, Gradient `0.0280/0.0301` gegen Quelle `0.0206`.
 
 Ergebnis: N4_OK, N5_OK (`waterHash` `63582f74`/`1389bf7c`), Laufzeit `24.96 s` (`verify_n4`, 1024 < 30 s). Detail 1 km²/1 m: `detailMs=715`, global carve `98693d9d`, detail `carveHash 7d71a8ec`, `detailHash f4a3f242`, `aoiHash d1ace232`; A/B- und A/C-Overlap `6.7e-7`/`2.9e-7`. Offen: `verify_detail` meldet `CARVE_FAIL 3` fuer die Cross-Section-Ordnung (Richtung 0). Der AOI-Strahl laeuft flussabwaerts ueber eine Maeanderwindung; Bank/Flood-Zellen liegen dort auf niedrigerer Wasserspiegelhoehe als der getroffene Core, und der aeussere Wall erreicht die tiefere Terrainbasis. Das ist ein Layout-/Gate-Konflikt zwischen "Aussenvertex = Basis" und "flood < wall", kein Naht- oder Overlap-Fehler; N4/N5 bleiben gruen.
+
+## N6e: 1-m-Water-Layer, Material-IDs, AOI/Chunk-View
+
+Der 1-m-Water-Layer ist eine reine Ausgabe-Schicht in `detail.js`; Height bleibt
+Bett/Bank/Aue, das RiverNet (Profil/Carve/Water) ist unveraendert.
+
+- `waterLayer.waterLevel` (m): N5-`waterSurface` plus See-/Meeresspiegel
+  (`core.lakeLevels`/`seaLevel` * `verticalScaleMeters`), Maximum beider.
+- `waterLayer.waterCoverage`: `max(N5 waterCoverage, waterMask)`; Wasser-ID im
+  Material ab `coverage >= 0.5`.
+- `waterLayer.waterDepth` (m): `max(0, level - bed)`; fuer Wasserzellen
+  mindestens die Maskentoleranz `0.05 m` (See-/Meeresfilme).
+- `waterLayer.flow`: `volume * coverage` der dominierenden N5-Edge, sonst 0.
+- `waterLayer.material` (`Uint8Array`), IDs: `0 grass, 1 dirt, 2 rock,
+  3 sand, 4 mud, 5 gravel, 6 snow, 7 water`. Terrain-Klassifikation aus
+  Hoehe/Slope/Zone (Core=gravel, Bank=sand, Floodplain=mud, steil=rock/dirt,
+  hoch=snow, flach am Meer=sand, sonst grass).
+- AOI 1000 m = 1000x1000 bei 1 m. `extractChunk(...size=69)` und
+  `extractChunkWindow(...span=3, chunk=69)` liefern 207x207 als 1:1-Crop
+  fuer `height, zone, waterLevel, waterCoverage, waterDepth, flow, material`
+  (bit-identisch zum AOI-Ausschnitt).
+
+`render.js`/`views.js`/`ui.js`/`index.html`: Umschalter `Material | Height |
+Water`; Wasser wird als flache blaue Tile mit Tiefenfarbe gezeichnet (kein
+Hillshade), Seen/Meer kommen aus dem Layer, Ufer werden geblendet. Chunk-Grenzen
+und Chunk-Hashes bleiben als Labels sichtbar.
+
+Gemessen Seed 7, 1024, Fenster `xM=50011 yM=852`:
+`detailHash 703c22e9`, `carveHash 39e68e15`, `waterHash 9c5668ad`,
+`layerHash 2beff2f9`, `aoiHash 68d6475d`, Chunk `5b93e804`, 3x3-Window
+`4d0a0476`. Water-Layer 34.893 Zellen, Material
+`grass 576419, dirt 60556, rock 12375, sand 265369, mud 49539, gravel 849,
+snow 0, water 34893`. AOI-Build 968 ms (<2 s), 3x3-Window 18 ms (<1 s).
+A/B-Overlap height `6.0e-7`, A/C `1.7e-6`; coverage/band/level `0`; Depth
+max `4.5e-5 m`; Material-Differenz 15/342 Zellen (nur Klassifikationskante,
+kein Wasser-Gate). `verify_detail` prueft zusaetzlich Material-IDs 0..7,
+Wasser-Material nur auf Kanal/See, `waterDepth > 0`, Determinismus und die
+Performance-Gates.
+
+Screenshots: `shots/w2_tile_detail_1km.png` (Material, Wasser-Tiles, 69-m-
+Raster, keine Mesh-Linien) und `shots/w2_tile_chunks_3x3.png` (9 Chunks,
+Grenzen/Labels). `verify_render.js` bleibt gruen (`RENDER_OK`, hash
+`9b6a5d48`). Offen: die bekannten `CARVE_FAIL 2`-Cross-Section-Gates
+(Bank/Flood-Ordnung Richtung 0) bleiben unveraendert und sind nicht Teil
+dieser Layer-Aenderung.

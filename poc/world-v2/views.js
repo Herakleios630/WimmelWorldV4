@@ -84,16 +84,19 @@
     ctx.strokeRect(px - 1, py - 1, w + 2, h + 2);
   }
 
-  function paintDetail(canvas, aoi) {
+  function paintDetail(canvas, aoi, mode) {
     const waterMask = aoi.waterMask && aoi.waterMask.length === aoi.res * aoi.res
       ? aoi.waterMask : null;
     if (waterMask) detailMaskRef = { mask: waterMask, res: aoi.res };
+    const layer = aoi.waterLayer || null;
     const render = root.WORLD_V2_RENDER.renderWorld({
       res: aoi.res,
       height: aoi.height,
       water: aoi.water,
       lakeMask: waterMask,
-    }, { worldMeters: aoi.sizeM });
+      material: layer ? layer.material : null,
+      waterLayer: layer,
+    }, { worldMeters: aoi.sizeM, mode: mode });
     const ctx = paintImage(canvas, render);
     const step = (DETAIL_GRID_M / aoi.sizeM) * render.width;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
@@ -119,12 +122,23 @@
       waterBand: window.waterBand,
       waterCoverage: window.waterCoverage,
       waterSurface: window.waterSurface,
+      waterDepth: window.waterDepth,
       waterEdge: window.waterEdge,
       waterSection: window.waterSection,
     };
   }
 
-  function paintChunks(canvas, window, lakeMask) {
+  function chunkLayer(window) {
+    if (!window.waterLevel || !window.material) return null;
+    return {
+      waterLevel: window.waterLevel,
+      waterCoverage: window.waterCoverage,
+      waterDepth: window.waterDepth,
+      waterCoverageThreshold: window.waterCoverageThreshold,
+    };
+  }
+
+  function paintChunks(canvas, window, lakeMask, mode) {
     let mask = lakeMask;
     if (detailMaskRef && window && window.res > 0) {
       const size = window.res;
@@ -141,7 +155,12 @@
       height: window.height,
       water: chunkWater(window),
       lakeMask: mask,
-    }, { worldMeters: worldMeters > 0 ? worldMeters : WORLD_METERS });
+      material: window.material || null,
+      waterLayer: chunkLayer(window),
+    }, {
+      worldMeters: worldMeters > 0 ? worldMeters : WORLD_METERS,
+      mode: mode,
+    });
     const ctx = paintImage(canvas, render);
     const step = window.chunk;
     ctx.strokeStyle = 'rgba(255, 214, 96, 0.95)';

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>WimmelWorld v2 - Ansichten (N6d)</title>
+<title>WimmelWorld v2 - Ansichten (N6e)</title>
 <style>
   :root { color-scheme: dark; }
   html, body { margin: 0; background: #14171c; color: #d7dce2;
@@ -50,7 +50,7 @@
 </head>
 <body>
 <div id="wrap">
-  <h1>WimmelWorld v2 - Ansichten (N6d)</h1>
+  <h1>WimmelWorld v2 - Ansichten (N6e)</h1>
   <div id="banner"></div>
   <div id="controls">
     <label>Seed
@@ -60,6 +60,13 @@
       <select id="res"><option value="512">512</option><option value="1024">1024</option></select>
     </label>
     <button id="build" type="button">Neu bauen</button>
+    <label>Ansicht
+      <select id="mode">
+        <option value="material">Material</option>
+        <option value="height">Height</option>
+        <option value="water">Water</option>
+      </select>
+    </label>
     <span class="hint">Haupt 71x71 km, Klick setzt AOI-Mittelpunkt (Weltmeter).</span>
   </div>
 
@@ -69,12 +76,12 @@
   </section>
 
   <section id="detail-section">
-    <h2>Detail 1 km2, 1 m/Zelle, 69-m-Raster</h2>
+    <h2>Detail 1 km2, 1 m/Zelle, Material + Wasser + 69-m-Raster</h2>
     <canvas id="detail" class="view" width="1000" height="1000"></canvas>
   </section>
 
   <section id="chunk-section">
-    <h2>Chunks 3x3, 207 m, 1 m/Zelle</h2>
+    <h2>Chunks 3x3, 207 m, 1 m/Zelle, Wasser-Tiles flach</h2>
     <canvas id="chunks" class="view" width="207" height="207"></canvas>
   </section>
 

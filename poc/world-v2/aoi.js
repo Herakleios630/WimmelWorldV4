@@ -51,10 +51,26 @@
         throw new Error('aoi: water array invalid ' + arrays[i]);
       }
     }
+    const layer = result.waterLayer;
+    if (!layer || !layer.waterLevel || !layer.waterCoverage
+      || !layer.waterDepth || !layer.flow || !layer.material) {
+      throw new Error('aoi: water layer missing');
+    }
+    const layerArrays = ['waterLevel', 'waterCoverage', 'waterDepth', 'flow', 'material'];
+    for (let i = 0; i < layerArrays.length; i++) {
+      const value = layer[layerArrays[i]];
+      if (!value || value.length !== result.res * result.res) {
+        throw new Error('aoi: water layer array invalid ' + layerArrays[i]);
+      }
+    }
+    if (!/^[0-9a-f]{8}$/.test(String(layer.layerHash || ''))) {
+      throw new Error('aoi: layerHash invalid');
+    }
     let hash = hydro.hashString(FNV_OFFSET, 'n6b-aoi:' + String(result.detailHash));
     hash = hashNumber(hash, result.res, 1);
     hash = hashNumber(hash, result.xM, 1);
     hash = hashNumber(hash, result.yM, 1);
+    hash = hydro.hashString(hash, layer.layerHash);
     return Object.assign({}, result, { aoiHash: hydro.hex8(hash) });
   }
 

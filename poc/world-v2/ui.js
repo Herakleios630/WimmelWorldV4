@@ -65,6 +65,7 @@
       out.aoiX = q.get('aoiX');
       out.aoiY = q.get('aoiY');
       out.view = q.get('view');
+      out.mode = q.get('mode');
       out.cancelAt = q.get('cancelAt');
     } catch (e) {}
     return out;
@@ -101,6 +102,29 @@
       if (band[i]) n++;
     }
     return n;
+  }
+
+  function countCoverage(field, threshold) {
+    if (!field) return 0;
+    let n = 0;
+    for (let i = 0; i < field.length; i++) {
+      if (field[i] >= threshold) n++;
+    }
+    return n;
+  }
+
+  function materialSummary(field) {
+    if (!field) return '-';
+    const names = ['grass', 'dirt', 'rock', 'sand', 'mud', 'gravel', 'snow', 'water'];
+    const counts = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < field.length; i++) {
+      if (field[i] < counts.length) counts[field[i]]++;
+    }
+    const out = [];
+    for (let i = 0; i < counts.length; i++) {
+      if (counts[i] > 0) out.push(names[i] + '=' + counts[i]);
+    }
+    return out.join(' ');
   }
 
   function terrainPercent(step) {
@@ -160,6 +184,7 @@
     const mainCanvas = document.getElementById('map');
     const detailCanvas = document.getElementById('detail');
     const chunkCanvas = document.getElementById('chunks');
+    const modeSelect = document.getElementById('mode');
     const status = document.getElementById('status');
     const info = document.getElementById('clickinfo');
     const banner = document.getElementById('banner');
@@ -183,6 +208,9 @@
     const selftest = q.selftest === '1';
     const cancelAt = q.cancelAt || null;
     const view = q.view;
+    let mode = q.mode;
+    if (mode !== 'material' && mode !== 'height' && mode !== 'water') mode = 'material';
+    if (modeSelect) modeSelect.value = mode;
     if (view === 'main' || view === 'detail' || view === 'chunks') {
       document.body.dataset.view = view;
     }
@@ -302,22 +330,27 @@
       const a = s.aoi;
       const timings = s.timings;
       const lines = [
-        'seed=' + s.seed + ' res=' + s.res + ' render=' + s.render.hash,
+        'seed=' + s.seed + ' res=' + s.res + ' mode=' + mode + ' render=' + s.render.hash,
         'terrain ' + h.terrain + '  hydrology ' + h.hydrology,
         'topology ' + h.topology + '  meander ' + h.meander + '  profile ' + h.profile,
         'carve ' + h.carve + '  water ' + h.water,
       ];
       if (a) {
         lines.push('detail ' + h.detail + '  carve ' + h.detailCarve
-          + '  water ' + h.detailWater + '  aoi ' + h.aoi);
-        lines.push('chunk ' + h.chunk + '  window ' + h.chunkWindow);
+          + '  water ' + h.detailWater + '  layer ' + h.layer + '  aoi ' + h.aoi);
+        lines.push('chunk ' + h.chunk + '  window ' + h.chunkWindow
+          + '  chunks=' + s.chunk.chunks.length);
         lines.push('AOI xM=' + a.xM + ' yM=' + a.yM
           + ' center=(' + s.center.x.toFixed(0) + ', ' + s.center.y.toFixed(0) + ') m'
           + ' size=' + a.sizeM + ' m');
         lines.push('waterCells main=' + s.render.metrics.waterPixels
-          + ' detail=' + countBand(a.water)
+          + ' river=' + countBand(a.water)
+          + ' layer=' + countCoverage(a.waterLayer.waterCoverage,
+            a.waterLayer.waterCoverageThreshold)
           + ' lake=' + countMask(a.lakeMask)
-          + ' chunk=' + countBand(s.chunk));
+          + ' chunk=' + countCoverage(s.chunk.waterCoverage,
+            a.waterLayer.waterCoverageThreshold));
+        lines.push('materials ' + materialSummary(a.waterLayer.material));
       } else {
         lines.push('detail -  chunk -');
       }
@@ -408,14 +441,15 @@
         throwIfCanceled();
 
         const detailStarted = now();
-        s.detailRender = root.WORLD_V2_VIEWS.paintDetail(detailCanvas, aoi);
+        s.detailRender = root.WORLD_V2_VIEWS.paintDetail(detailCanvas, aoi, mode);
         timings.detailRender = Math.round(now() - detailStarted);
         const chunkRenderStarted = now();
-        s.chunkRender = root.WORLD_V2_VIEWS.paintChunks(chunkCanvas, chunk, chunkLake);
+        s.chunkRender = root.WORLD_V2_VIEWS.paintChunks(chunkCanvas, chunk, chunkLake, mode);
         timings.chunkRender = Math.round(now() - chunkRenderStarted);
         s.hashes.detail = aoi.detailHash;
         s.hashes.detailCarve = aoi.carveHash;
         s.hashes.detailWater = aoi.waterHash;
+        s.hashes.layer = aoi.waterLayer.layerHash;
         s.hashes.aoi = aoi.aoiHash;
         s.hashes.chunk = chunk.chunks[Math.floor(chunk.chunks.length / 2)].hash;
         s.hashes.chunkWindow = chunk.windowHash;
@@ -446,7 +480,11 @@
           aoiHash: a.aoiHash,
           chunkHash: s.hashes.chunk,
           windowHash: s.hashes.chunkWindow,
+          layerHash: s.hashes.layer,
           waterCells: a.metrics.bandCells,
+          waterCellsLayer: a.waterLayer.metrics.waterCells,
+          chunkCount: s.chunk.chunks.length,
+          mode: mode,
           lakeCells: countMask(a.lakeMask),
         },
       };
@@ -606,6 +644,22 @@
       res = parseInt(resSelect.value, 10);
       buildWorld();
     });
+
+    if (modeSelect) {
+      modeSelect.addEventListener('change', function () {
+        const next = modeSelect.value;
+        if (next === 'material' || next === 'height' || next === 'water') mode = next;
+        if (current && current.aoi) {
+          const aoi = current.aoi;
+          root.WORLD_V2_VIEWS.paintDetail(detailCanvas, aoi, mode);
+          if (current.chunk) {
+            root.WORLD_V2_VIEWS.paintChunks(chunkCanvas, current.chunk,
+              current.chunkLake, mode);
+          }
+        }
+        updateStatus();
+      });
+    }
 
     loadingCancel.addEventListener('click', function () {
       canceled = true;

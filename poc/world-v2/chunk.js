@@ -14,6 +14,8 @@
   const FNV_OFFSET = 0x811c9dc5;
   const FNV_PRIME = 0x01000193;
   const DEFAULTS = { size: 69, span: 3, chunk: 69 };
+  const RIVER_ARRAYS = ['waterBand', 'waterSurface', 'waterEdge', 'waterSection'];
+  const LAYER_ARRAYS = ['waterLevel', 'waterCoverage', 'waterDepth', 'flow', 'material'];
   const WATER_ARRAYS = ['waterBand', 'waterCoverage', 'waterSurface', 'waterEdge', 'waterSection'];
 
   function hashNumber(hash, value, scale) {
@@ -35,10 +37,17 @@
     if (aoi.height.length !== aoi.res * aoi.res || aoi.zone.length !== aoi.res * aoi.res) {
       throw new Error('chunk: aoi height/zone length mismatch');
     }
-    for (let i = 0; i < WATER_ARRAYS.length; i++) {
-      const value = aoi.water[WATER_ARRAYS[i]];
+    for (let i = 0; i < RIVER_ARRAYS.length; i++) {
+      const value = aoi.water[RIVER_ARRAYS[i]];
       if (!value || value.length !== aoi.res * aoi.res) {
-        throw new Error('chunk: aoi water array invalid ' + WATER_ARRAYS[i]);
+        throw new Error('chunk: aoi water array invalid ' + RIVER_ARRAYS[i]);
+      }
+    }
+    if (!aoi.waterLayer) throw new Error('chunk: aoi water layer required');
+    for (let i = 0; i < LAYER_ARRAYS.length; i++) {
+      const value = aoi.waterLayer[LAYER_ARRAYS[i]];
+      if (!value || value.length !== aoi.res * aoi.res) {
+        throw new Error('chunk: aoi layer array invalid ' + LAYER_ARRAYS[i]);
       }
     }
   }
@@ -64,6 +73,10 @@
       hash = hashNumber(hash, block.waterSurface[i], 1e3);
       hash = mix(hash, block.waterEdge[i] + 1);
       hash = mix(hash, block.waterSection[i] + 1);
+      hash = hashNumber(hash, block.waterLevel[i], 1e3);
+      hash = hashNumber(hash, block.waterDepth[i], 1e6);
+      hash = hashNumber(hash, block.flow[i], 1e3);
+      hash = mix(hash, block.material[i]);
     }
     return hydro.hex8(hash);
   }
@@ -79,6 +92,7 @@
     if (x < 0 || y < 0 || x + size > aoi.res || y + size > aoi.res) {
       throw new Error('chunk: chunk outside aoi');
     }
+    const layer = aoi.waterLayer;
     const block = {
       res: size,
       x: x,
@@ -88,10 +102,16 @@
       height: copyBlock(aoi.height, aoi.res, x, y, size),
       zone: copyBlock(aoi.zone, aoi.res, x, y, size),
       waterBand: copyBlock(aoi.water.waterBand, aoi.res, x, y, size),
-      waterCoverage: copyBlock(aoi.water.waterCoverage, aoi.res, x, y, size),
       waterSurface: copyBlock(aoi.water.waterSurface, aoi.res, x, y, size),
       waterEdge: copyBlock(aoi.water.waterEdge, aoi.res, x, y, size),
       waterSection: copyBlock(aoi.water.waterSection, aoi.res, x, y, size),
+      waterLevel: copyBlock(layer.waterLevel, aoi.res, x, y, size),
+      waterCoverage: copyBlock(layer.waterCoverage, aoi.res, x, y, size),
+      waterDepth: copyBlock(layer.waterDepth, aoi.res, x, y, size),
+      flow: copyBlock(layer.flow, aoi.res, x, y, size),
+      material: copyBlock(layer.material, aoi.res, x, y, size),
+      materialNames: layer.materialNames,
+      waterCoverageThreshold: layer.waterCoverageThreshold,
     };
     block.chunkHash = hashBlock(block);
     return block;
@@ -111,6 +131,7 @@
     if (x < 0 || y < 0 || x + res > aoi.res || y + res > aoi.res) {
       throw new Error('chunk: window outside aoi');
     }
+    const layer = aoi.waterLayer;
     const window = {
       res: res,
       x: x,
@@ -122,14 +143,20 @@
       height: new aoi.height.constructor(res * res),
       zone: new aoi.zone.constructor(res * res),
       waterBand: new aoi.water.waterBand.constructor(res * res),
-      waterCoverage: new aoi.water.waterCoverage.constructor(res * res),
       waterSurface: new aoi.water.waterSurface.constructor(res * res),
       waterEdge: new aoi.water.waterEdge.constructor(res * res),
       waterSection: new aoi.water.waterSection.constructor(res * res),
+      waterLevel: new layer.waterLevel.constructor(res * res),
+      waterCoverage: new layer.waterCoverage.constructor(res * res),
+      waterDepth: new layer.waterDepth.constructor(res * res),
+      flow: new layer.flow.constructor(res * res),
+      material: new layer.material.constructor(res * res),
+      materialNames: layer.materialNames,
+      waterCoverageThreshold: layer.waterCoverageThreshold,
       chunks: [],
     };
-    const fields = ['height', 'zone', 'waterBand', 'waterCoverage', 'waterSurface',
-      'waterEdge', 'waterSection'];
+    const fields = ['height', 'zone', 'waterBand', 'waterSurface', 'waterEdge',
+      'waterSection', 'waterLevel', 'waterCoverage', 'waterDepth', 'flow', 'material'];
     for (let cy = 0; cy < span; cy++) {
       for (let cx = 0; cx < span; cx++) {
         const block = extractChunk(aoi, {
@@ -167,6 +194,8 @@
 
   return {
     DEFAULTS: DEFAULTS,
+    RIVER_ARRAYS: RIVER_ARRAYS,
+    LAYER_ARRAYS: LAYER_ARRAYS,
     WATER_ARRAYS: WATER_ARRAYS,
     extractChunk: extractChunk,
     extractChunkWindow: extractChunkWindow,
