@@ -513,7 +513,10 @@ function render() {
   $("metrics").textContent = tstr +
     " - maxCut " + data.maxCut.toFixed(2) + " m - maxFill " + data.maxFill.toFixed(2) +
     " m - maxGrad " + data.grad.toFixed(3) + " m/m - maxKnick " + data.knick.toFixed(3) +
-    " m - Rand " + data.edgeD.toFixed(3) + " m - hash " + data.stats.hash +
+    " m - AueCut " + data.aueCut.toFixed(2) + " m - Aue/W " + st.fpMed.toFixed(1) +
+    " [" + st.fpP10.toFixed(1) + "-" + st.fpP90.toFixed(1) + "]" +
+    " - Levee " + st.maxLevee.toFixed(2) + " m - Backswamp " + st.maxSwamp.toFixed(2) + " m" +
+    " - Rand " + data.edgeD.toFixed(3) + " m - hash " + data.stats.hash +
     " - Grid " + GRID + "x" + GRID + " - " + S.view;
   document.title = $("metrics").textContent;
 }

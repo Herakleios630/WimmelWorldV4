@@ -28,8 +28,18 @@ const S = {
   a0: 120, lam: 10, T0: 90, wmin: 0.35, wmax: 1.6,
   freeboard: 0.4, minDrop: 0.0015, vfRise: 3, vfBreak: 0.35,
   perZone: false, centerline: false, debug: false, sizeB: 1,
-  curvX: true, baseShade: true, render: "grid", shot: false
+  curvX: true, baseShade: true, render: "grid", shot: false, tiefe: 1.2
 };
+function asEdge(poly, index) {
+  return {
+    edgeId: "manual-" + (index || 0),
+    width: S.cw,
+    depth: S.tiefe,
+    order: 2,
+    floodplainWidth: null,
+    points: poly.map((p) => [p[0], p[1], p.length > 2 ? p[2] : null]),
+  };
+}
 function hash2(x, y) {
   let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + 1442695041;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -88,9 +98,11 @@ function kernelAt(t) {
 function riverPriority(rivers) {
   const order = [];
   for (let i = 0; i < rivers.length; i++) {
-    const size = S.cw * (i === 0 ? 1 : i === 1 ? S.sizeB : 1);
     const poly = S.polylines[i];
-    const ends = [poly[0], poly[poly.length - 1]];
+    const pts = poly && Array.isArray(poly.points) ? poly.points : poly;
+    const base = poly && poly.width > 0 ? poly.width : S.cw;
+    const size = base * (i === 0 ? 1 : i === 1 ? S.sizeB : 1);
+    const ends = [pts[0], pts[pts.length - 1]];
     let far = ends[0];
     let farD = -1;
     for (let e = 0; e < ends.length; e++) {
@@ -154,8 +166,10 @@ function confluenceSetup(rivers) {
       reason = "Geometrie";
     } else {
       const far = (ri) => {
-        const poly = S.polylines[ri];
-        const other = S.polylines[1 - ri];
+        const rawPoly = S.polylines[ri];
+        const rawOther = S.polylines[1 - ri];
+        const poly = rawPoly && Array.isArray(rawPoly.points) ? rawPoly.points : rawPoly;
+        const other = rawOther && Array.isArray(rawOther.points) ? rawOther.points : rawOther;
         const ends = [poly[0], poly[poly.length - 1]];
         let best = -1;
         let pt = ends[0];
@@ -410,12 +424,24 @@ function computeGrid() {
     }
   }
   let bedErr = 0;
+  const fpRatios = [];
+  let maxLevee = 0;
+  let maxSwamp = 0;
   for (const R of rivers) {
     for (const q of R.samples) {
       const err = q.W - q.depth - q.base;
       if (err > bedErr) bedErr = err;
+      if (q.edgeWidth > 0) fpRatios.push(2 * q.aueEnd / q.edgeWidth);
+      if (q.leveeH > maxLevee) maxLevee = q.leveeH;
+      if (q.swampDrop > maxSwamp) maxSwamp = q.swampDrop;
     }
   }
+  fpRatios.sort((a, b) => a - b);
+  const qv = (p) => fpRatios.length ? fpRatios[Math.max(0, Math.min(fpRatios.length - 1,
+    Math.round(p * (fpRatios.length - 1))))] : 0;
+  const fpMed = qv(0.5);
+  const fpP10 = qv(0.1);
+  const fpP90 = qv(0.9);
   const r0 = rivers[0];
   let mid = null;
   let mtn = null;
@@ -441,8 +467,12 @@ function computeGrid() {
   const hash = (hsh >>> 0).toString(16);
   const stats = mid ? {
     W: mid.W, a: mid.a, vf: mid.vf, f: mid.f, cmax: mid.CmaxAue, depth: mid.depth,
-    aM: mtn.a, vfM: mtn.vf, aP: plain.a, vfP: plain.vf, bedErr, hash
-  } : { W: 0, a: 0, vf: 0, f: 0, cmax: 0, depth: 0, aM: 0, vfM: 0, aP: 0, vfP: 0, bedErr, hash };
+    aM: mtn.a, vfM: mtn.vf, aP: plain.a, vfP: plain.vf, bedErr, hash,
+    fpMed, fpP10, fpP90, maxLevee, maxSwamp
+  } : {
+    W: 0, a: 0, vf: 0, f: 0, cmax: 0, depth: 0, aM: 0, vfM: 0, aP: 0, vfP: 0, bedErr, hash,
+    fpMed, fpP10, fpP90, maxLevee, maxSwamp
+  };
   return {
     rivers, delta, hgt, zone, weight, gmag, lap,
     minD, maxD, maxCut: -minD, maxFill: maxD, aueCut: cutAue, edgeD,

@@ -119,9 +119,9 @@ function applyPreset(name) {
     setVal("wmax", "1.6");
   }
   if (Array.isArray(raw[0][0])) {
-    S.polylines = raw.map((river) => river.map((p) => p.slice()));
+    S.polylines = raw.map((river, i) => asEdge(river, i));
   } else {
-    S.polylines = [raw.map((p) => p.slice())];
+    S.polylines = [asEdge(raw, 0)];
   }
 }
 let draft = null;
@@ -219,14 +219,27 @@ function riverLineFromMeta(meta) {
   const out = [];
   const edges = meta && Array.isArray(meta.riverLine) ? meta.riverLine : [];
   for (let e = 0; e < edges.length; e++) {
-    const src = Array.isArray(edges[e]) ? edges[e] : edges[e].points;
-    if (!Array.isArray(src)) continue;
+    const edge = Array.isArray(edges[e]) ? { points: edges[e] } : edges[e];
+    const src = edge && Array.isArray(edge.points) ? edge.points : null;
+    if (!src) continue;
     const pts = [];
     for (let i = 0; i < src.length; i++) {
       if (!Array.isArray(src[i]) || src[i].length < 2) continue;
-      pts.push([src[i][0] * scale, src[i][1] * scale]);
+      const z = src[i].length > 2 && isFinite(src[i][2]) ? +src[i][2] : null;
+      pts.push([src[i][0] * scale, src[i][1] * scale, z]);
     }
-    if (pts.length >= 2) out.push(pts);
+    if (pts.length < 2) continue;
+    const width = edge.width > 0 ? +edge.width : 0;
+    const depth = edge.depth > 0 ? +edge.depth : 0;
+    const fp = edge.floodplainWidth > 0 ? +edge.floodplainWidth : null;
+    out.push({
+      edgeId: edge.edgeId || ("edge-" + e),
+      width: width,
+      depth: depth,
+      order: edge.order > 0 ? +edge.order : 2,
+      floodplainWidth: fp,
+      points: pts,
+    });
   }
   return out;
 }
@@ -255,7 +268,7 @@ function applySection(name) {
     applySectionMeta(meta);
     applySectionPreset(name);
     const lines = riverLineFromMeta(meta);
-    $("view").value = "height";
+    $("view").value = params.has("view") ? params.get("view") : "height";
     readControls();
     if (lines.length) {
       S.polylines = lines;
@@ -435,7 +448,7 @@ function autoValley() {
       pts[i] = [(pts[i - 1][0] + 2 * pts[i][0] + pts[i + 1][0]) / 4, (pts[i - 1][1] + 2 * pts[i][1] + pts[i + 1][1]) / 4];
     }
   }
-  if (pts.length >= 2) S.polylines = [pts.map((p) => p.slice())];
+  if (pts.length >= 2) S.polylines = [asEdge(pts, 0)];
   const prev = $("terrainmsg") ? $("terrainmsg").textContent : "";
   setTerrainMsg((prev ? prev + " - " : "") + "Auto-Tal: " + pts.length + " Stuetzpunkte");
   readControls();
@@ -506,7 +519,7 @@ $("ov").addEventListener("mousemove", (e) => {
 window.addEventListener("mouseup", () => {
   if (!draft) return;
   if (draft.length >= 2) {
-    S.polylines = [draft.map((p) => p.slice())];
+    S.polylines = [asEdge(draft, 0)];
     draft = null;
     drawPreview();
     render();

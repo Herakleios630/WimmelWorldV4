@@ -291,6 +291,7 @@ function riverLineFor(profile, core, xM, yM) {
         order: edge.order,
         width: Math.round(edge.width * 100) / 100,
         depth: Math.round(edge.depth * 100) / 100,
+        floodplainWidth: Math.round(edge.floodplainWidth * 100) / 100,
         points: pts,
       });
     }
@@ -305,7 +306,15 @@ function riverLineFor(profile, core, xM, yM) {
     ];
   });
   return {
-    lines: [{ edgeId: near.edge.id, order: near.edge.order, points: pts, fallback: true }],
+    lines: [{
+      edgeId: near.edge.id,
+      order: near.edge.order,
+      width: Math.round(near.edge.width * 100) / 100,
+      depth: Math.round(near.edge.depth * 100) / 100,
+      floodplainWidth: Math.round(near.edge.floodplainWidth * 100) / 100,
+      points: pts,
+      fallback: true,
+    }],
     note: "no edge inside window; nearest edge at " + near.dist.toFixed(0) + " m",
   };
 }
