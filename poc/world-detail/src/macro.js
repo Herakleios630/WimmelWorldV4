@@ -28,7 +28,9 @@
   function buildMacro(seed, res) {
     const terrain = terrainApi.buildTerrain({ seed: seed, res: res });
     return {
+      height: terrain.height,
       heightGrid: terrain.heightGrid,
+      volumes: terrain.volumes,
       surfaceGrid: terrain.surfaceGrid,
       lakeGrid: terrain.lakeGrid,
       lakeLevels: terrain.lakeLevels,
